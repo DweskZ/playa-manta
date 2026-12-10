@@ -18,9 +18,13 @@ function shadowOn(mesh: THREE.Mesh): void {
 function buildRig(shirtMat: THREE.MeshToonMaterial, shortsMat: THREE.MeshToonMaterial) {
   const root = new THREE.Group();
 
+  const figure = new THREE.Group();
+  figure.scale.setScalar(1.2);
+  root.add(figure);
+
   const body = new THREE.Group();
   body.position.y = 0;
-  root.add(body);
+  figure.add(body);
 
   const torso = new THREE.Mesh(GEO.torso, shirtMat);
   torso.position.y = 0.89;
@@ -36,41 +40,41 @@ function buildRig(shirtMat: THREE.MeshToonMaterial, shortsMat: THREE.MeshToonMat
   body.add(headPivot);
 
   const head = new THREE.Mesh(GEO.head, MAT.skin);
-  head.position.y = 0.24;
+  head.position.y = 0.14;
   headPivot.add(head);
   shadowOn(head);
 
   const hair = new THREE.Mesh(GEO.hairCap, MAT.hair);
-  hair.position.y = 0.44;
+  hair.position.y = 0.34;
   headPivot.add(hair);
 
   const hatBrim = new THREE.Mesh(GEO.hatBrim, MAT.straw);
-  hatBrim.position.y = 0.52;
+  hatBrim.position.y = 0.42;
   headPivot.add(hatBrim);
   shadowOn(hatBrim);
 
   const hatCrown = new THREE.Mesh(GEO.hatCrown, MAT.straw);
-  hatCrown.position.y = 0.62;
+  hatCrown.position.y = 0.42 + 0.011 + 0.13;
   headPivot.add(hatCrown);
   shadowOn(hatCrown);
 
   const hatBand = new THREE.Mesh(GEO.hatBand, MAT.hatBand);
-  hatBand.position.y = 0.56;
+  hatBand.position.y = 0.42 + 0.011 + 0.02;
   headPivot.add(hatBand);
 
-  const eyeWhiteL = new THREE.Mesh(GEO.eyeWhite, MAT.eyeWhite);
-  eyeWhiteL.position.set(-0.12, 0.22, 0.22);
-  headPivot.add(eyeWhiteL);
-  const eyeWhiteR = eyeWhiteL.clone();
-  eyeWhiteR.position.x = 0.12;
-  headPivot.add(eyeWhiteR);
-
   const eyeL = new THREE.Mesh(GEO.eye, MAT.eye);
-  eyeL.position.set(-0.12, 0.22, 0.25);
+  eyeL.position.set(-0.14, 0.14, 0.27);
   headPivot.add(eyeL);
   const eyeR = eyeL.clone();
-  eyeR.position.x = 0.12;
+  eyeR.position.x = 0.14;
   headPivot.add(eyeR);
+
+  const cheekL = new THREE.Mesh(GEO.cheek, MAT.cheek);
+  cheekL.position.set(-0.22, 0.04, 0.24);
+  headPivot.add(cheekL);
+  const cheekR = cheekL.clone();
+  cheekR.position.x = 0.22;
+  headPivot.add(cheekR);
 
   const leftArmPivot = new THREE.Group();
   leftArmPivot.position.set(-0.26, 1.02, 0);
@@ -99,7 +103,7 @@ function buildRig(shirtMat: THREE.MeshToonMaterial, shortsMat: THREE.MeshToonMat
   body.add(rightArmPivot);
 
   const leftLegPivot = new THREE.Group();
-  leftLegPivot.position.set(-0.11, 0.63, 0);
+  leftLegPivot.position.set(-0.14, 0.63, 0);
   const llUpper = new THREE.Mesh(GEO.upperLeg, shortsMat);
   llUpper.position.y = -0.16;
   leftLegPivot.add(llUpper);
@@ -115,7 +119,7 @@ function buildRig(shirtMat: THREE.MeshToonMaterial, shortsMat: THREE.MeshToonMat
   body.add(leftLegPivot);
 
   const rightLegPivot = new THREE.Group();
-  rightLegPivot.position.set(0.11, 0.63, 0);
+  rightLegPivot.position.set(0.14, 0.63, 0);
   const rlUpper = new THREE.Mesh(GEO.upperLeg, shortsMat);
   rlUpper.position.y = -0.16;
   rightLegPivot.add(rlUpper);
@@ -134,10 +138,17 @@ function buildRig(shirtMat: THREE.MeshToonMaterial, shortsMat: THREE.MeshToonMat
   propTuna.visible = false;
   const ptBody = new THREE.Mesh(GEO.handTunaBody, MAT.tunaBack);
   propTuna.add(ptBody);
+  const ptBelly = new THREE.Mesh(GEO.handTunaBelly, MAT.tunaBelly);
+  ptBelly.position.set(0, -0.06, 0.04);
+  propTuna.add(ptBelly);
+  const ptTail = new THREE.Mesh(GEO.handTunaTail, MAT.tunaFin);
+  ptTail.position.set(0, 0, -0.62);
+  propTuna.add(ptTail);
   const ptFin = new THREE.Mesh(GEO.handTunaFin, MAT.tunaFin);
-  ptFin.position.set(0, 0.12, 0);
+  ptFin.position.set(0, 0.14, 0.1);
   propTuna.add(ptFin);
-  propTuna.position.set(0, 1.85, 0.08);
+  propTuna.rotation.x = -0.35;
+  propTuna.position.set(0, 1.85, 0.12);
   body.add(propTuna);
 
   return {
@@ -297,7 +308,7 @@ export function createAvatar(look: Look): Avatar {
       rig.lLowerPivot.rotation.x = -0.3;
       rig.rLowerPivot.rotation.x = -0.3;
       rig.propTuna.position.y = 1.85 + jump * 0.5;
-      rig.propTuna.rotation.x = -0.25;
+      rig.propTuna.rotation.x = -0.35;
       rig.body.rotation.z = Math.sin(u * Math.PI * 2) * 0.06;
     }
 
