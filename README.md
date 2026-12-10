@@ -1,0 +1,55 @@
+# 🐟 Playa Manta
+
+**Una playa multijugador en vivo en Manta, Ecuador, la capital mundial del atún.** Entras con un toque desde el celular, caminas por la arena, conversas y pescas. Entre todos llenan la lancha para desatar la fiesta del puerto.
+
+**Juega ahora: https://playa-manta.vercel.app** · Modo proyector con QR: https://playa-manta.vercel.app/?tv
+
+<!-- GIF de la playa en vivo -->
+
+## Cómo jugar
+
+1. Escribe tu nombre, elige tu camisa y entra. No hay registro.
+2. Toca una casilla de la arena para caminar. Cada casilla admite a una sola persona.
+3. Cuando salte un atún en la orilla, tócalo y corre: **el primero que llega se lo lleva**.
+4. Con 12 atunes entre todos, la lancha se llena y empieza la fiesta.
+
+Capi, el personaje guía, da la bienvenida a quien llega. Escribe «ayuda» en el chat y te da una pista. Sus mensajes son un guion, no usa IA.
+
+## Supabase es el motor del juego
+
+No hay servidor propio: el navegador habla directo con Supabase.
+
+| Función | Para qué se usa |
+|---|---|
+| **Auth anónimo** | Entrar con un toque y conservar el personaje al volver |
+| **Realtime Presence** | Quién está en la playa y cuántas personas hay |
+| **Realtime Broadcast** | Movimiento, chat, saludos y cambios de ropa |
+| **Postgres Changes** | Todos ven al instante los atunes y la lancha |
+| **Postgres + RLS** | Perfiles, posiciones, atunes y lancha |
+| **Funciones de base de datos (RPC)** | Pesca atómica: si dos tocan el mismo atún, gana uno |
+| **Cron** | La base hace aparecer los atunes cada pocos segundos |
+
+### Pesca sin trampas
+
+- El navegador no puede escribir atunes, lancha ni puntajes. Además de RLS hay **permisos por columna**.
+- `catch_tuna()` comprueba en la base que el atún siga libre y que el jugador esté cerca.
+- `supabase/tests/security.sql` prueba los permisos y termina en `ROLLBACK`.
+- `scripts/smoke.mjs` conecta a dos jugadores reales y comprueba el recorrido completo.
+
+## El truco visual
+
+Parece pixel art dibujado a mano, pero **es una escena 3D**. Todo está modelado en código con Three.js, se renderiza a baja resolución con una cámara isométrica y se marcan los bordes. Así las sombras, las olas y la luz se calculan solas. No usa imágenes ni modelos externos.
+
+## Correrlo localmente
+
+```bash
+pnpm install
+cp .env.example .env.local   # URL y clave pública de tu proyecto de Supabase
+pnpm dev
+```
+
+En Supabase, ejecuta `supabase/migrations/` en el editor SQL y activa *Anonymous sign-ins* en Auth. Si mucha gente va a compartir la misma red, sube el límite de ingresos anónimos por IP.
+
+## Hecho con
+
+Vite, TypeScript, Three.js y Supabase, desplegado en Vercel. Código escrito durante el evento con ayuda de Claude Code y Cursor.
