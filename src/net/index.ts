@@ -1,5 +1,5 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
-import type { Boat, Events, LeaderRow, Look, Player, Point, Tuna } from '../contracts';
+import type { Boat, Events, ItemId, LeaderRow, Look, Player, Point, Tuna, Wardrobe } from '../contracts';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -11,6 +11,8 @@ const db = createClient(url ?? 'http://localhost', key ?? 'missing', {
 
 export type CatchResult = { ok: boolean; reason?: string; party?: boolean };
 type Present = { id: string; name: string } & Look;
+
+export const lookOf = (l: Look): Look => ({ shirt: l.shirt, shorts: l.shorts, top: l.top, hat: l.hat });
 
 export interface Handlers {
   onMove(e: Events['move']): void;
@@ -46,6 +48,24 @@ export async function saveProfile(id: string, name: string, look: Look): Promise
 export async function saveLook(id: string, look: Look): Promise<void> {
   const { error } = await db.from('profiles').update({ shirt: look.shirt, shorts: look.shorts }).eq('id', id);
   if (error) throw error;
+}
+
+export async function loadWardrobe(id: string): Promise<Wardrobe | null> {
+  const { data } = await db.from('profiles').select('shirt, shorts, top, hat, tunas, owned').eq('id', id).maybeSingle();
+  if (!data) return null;
+  const { tunas, owned, ...look } = data;
+  return { tunas, owned: owned as ItemId[], look: look as Look };
+}
+
+export async function buyItem(item: ItemId): Promise<boolean> {
+  const { data, error } = await db.rpc('buy_item', { item });
+  return !error && Boolean((data as { ok: boolean } | null)?.ok);
+}
+
+/** The database only accepts clothes the player owns. */
+export async function wear(look: Look): Promise<boolean> {
+  const { data, error } = await db.rpc('wear', { new_top: look.top, new_hat: look.hat });
+  return !error && data === true;
 }
 
 export async function loadPositions(ids: string[]): Promise<Map<string, Point>> {
@@ -98,7 +118,7 @@ export interface Room {
 
 /** Joins the beach. Pass null for spectators (projector mode): they never show up in presence. */
 export function joinRoom(me: Player | null, on: Handlers): Room {
-  let present: Present | null = me && { id: me.id, name: me.name, shirt: me.shirt, shorts: me.shorts };
+  let present: Present | null = me && { id: me.id, name: me.name, ...lookOf(me) };
   let joined = false;
 
   const channel: RealtimeChannel = db.channel('playa', {
@@ -115,7 +135,7 @@ export function joinRoom(me: Player | null, on: Handlers): Room {
       const players = new Map<string, Present>();
       for (const [id, metas] of Object.entries(channel.presenceState<Present>())) {
         const last = metas[metas.length - 1];
-        if (last) players.set(id, { id, name: last.name, shirt: last.shirt, shorts: last.shorts });
+        if (last) players.set(id, { id, name: last.name, ...lookOf(last) });
       }
       on.onPresence(players);
     })

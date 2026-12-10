@@ -1,5 +1,5 @@
-import { SAND, SHIRT_COLORS, SHORTS_COLORS } from './contracts';
-import type { Avatar, Boat, Look, Player, Point, Tuna, TunaModel } from './contracts';
+import { HATS, SAND, SHIRT_COLORS, SHOP, SHORTS_COLORS, TOPS } from './contracts';
+import type { Avatar, Boat, ItemId, Look, Player, Point, Tuna, TunaModel, Wardrobe } from './contracts';
 import { createAvatar, createTuna } from './avatar';
 import { createBoard, freeTile, tileKey } from './board';
 import { createHost, HOST_ID, HOST_NAME } from './host';
@@ -95,7 +95,10 @@ async function goFish(target: Tuna) {
     // The server checks the saved position, so it must land before the catch.
     await net.savePosition(me.avatar.position());
     const result = await net.catchTuna(target.id);
-    if (result.ok) ui.toast('¡Pescaste un atún!');
+    if (result.ok) {
+      ui.toast('¡Pescaste un atún! Cámbialo por ropa en la tienda');
+      void refreshWardrobe();
+    }
     else if (result.reason === 'gone') ui.toast('Se te escapó, alguien llegó antes');
     else if (result.reason === 'far') ui.toast('Acércate más a la orilla');
     else ui.toast('El mar está agitado, inténtalo otra vez');
@@ -132,6 +135,23 @@ function walkSelf(p: Point): Promise<boolean> {
     return arrived;
   });
 }
+
+/**
+ * Two people can pick the same tile before hearing about each other.
+ * The lower id keeps it and the other steps aside; checking on a timer also heals missed messages.
+ */
+function resolveTile() {
+  const me = self && actors.get(self.id);
+  if (!self || !me || catching) return;
+  const mine = tileKey(me.goal);
+  for (const [id, a] of actors) {
+    if (id < self.id && tileKey(a.goal) === mine) {
+      void walkSelf(me.goal);
+      return;
+    }
+  }
+}
+setInterval(resolveTile, 900);
 
 worldEl.addEventListener('click', (e) => {
   if (!self) return;
@@ -183,13 +203,30 @@ async function syncPresence(players: Map<string, { id: string; name: string } & 
   for (const id of missing) {
     const p = players.get(id)!;
     if (actors.has(id)) continue;
-    addActor(id, p.name, { shirt: p.shirt, shorts: p.shorts }, saved.get(id) ?? spawnPoint());
+    addActor(id, p.name, validLook(p) ?? savedLook(), saved.get(id) ?? spawnPoint());
   }
 }
 
+/** Looks arrive from other browsers, so anything outside the catalog is dropped. */
+function validLook(l: Look): Look | null {
+  const known =
+    SHIRT_COLORS.includes(l.shirt) && SHORTS_COLORS.includes(l.shorts) && TOPS.includes(l.top) && HATS.includes(l.hat);
+  return known ? net.lookOf(l) : null;
+}
+
+let wardrobe: Wardrobe | null = null;
+async function refreshWardrobe() {
+  if (!self) return;
+  const fresh = await net.loadWardrobe(self.id);
+  // Colours picked a moment ago may still be on their way to the database.
+  if (fresh) wardrobe = { ...fresh, look: { ...fresh.look, shirt: self.shirt, shorts: self.shorts } };
+  if (wardrobe) ui.setWardrobe(wardrobe);
+}
+
 function setLook(actor: Actor, look: Look) {
-  if (actor.look.shirt === look.shirt && actor.look.shorts === look.shorts) return;
-  actor.look = { shirt: look.shirt, shorts: look.shorts };
+  const next = validLook(look);
+  if (!next || (Object.keys(next) as (keyof Look)[]).every((k) => next[k] === actor.look[k])) return;
+  actor.look = next;
   actor.avatar.setLook(actor.look);
 }
 
@@ -201,9 +238,6 @@ function connect(me: Player | null) {
       if (!actor || e.id === self?.id || !isPoint(e)) return;
       actor.goal = onSand(e);
       void actor.avatar.walkTo(actor.goal);
-      // Two people can pick the same tile at once: the lower id keeps it, the other steps aside.
-      const me = self && actors.get(self.id);
-      if (self && me && e.id < self.id && tileKey(me.goal) === tileKey(actor.goal)) void walkSelf(me.goal);
     },
     onChat: (e) => {
       if (!actors.has(e.id) || typeof e.text !== 'string') return;
@@ -222,8 +256,7 @@ function connect(me: Player | null) {
     },
     onLook: (e) => {
       const actor = actors.get(e.id);
-      const valid = SHIRT_COLORS.includes(e.shirt) && SHORTS_COLORS.includes(e.shorts);
-      if (actor && valid) setLook(actor, e);
+      if (actor) setLook(actor, e);
     },
     onPresence: (players) => void syncPresence(players),
     onTuna: showTuna,
@@ -287,13 +320,26 @@ const handlers = {
     room?.send('ola', { id: self.id });
     bigWave(me.avatar.position(), self.name);
   },
+  async onBuy(item: ItemId) {
+    const entry = SHOP.find((i) => i.id === item);
+    if (!self || !entry) return;
+    const ok = await net.buyItem(item);
+    await refreshWardrobe();
+    if (!ok) {
+      ui.toast('Te faltan atunes para esa prenda');
+      return;
+    }
+    const look = net.lookOf(self);
+    handlers.onLook(entry.slot === 'top' ? { ...look, top: item as Look['top'] } : { ...look, hat: item as Look['hat'] });
+    actors.get(self.id)?.avatar.play('celebrate');
+    ui.toast(`¡Estrenas ${entry.name}!`);
+  },
   onLook(look: Look) {
     const me = self && actors.get(self.id);
     if (!self || !me) return;
-    Object.assign(self, look);
-    setLook(me, look);
-    localStorage.setItem('playa:look', JSON.stringify(look));
-    room?.send('look', { id: self.id, ...look });
+    const changedClothes = look.top !== self.top || look.hat !== self.hat;
+    showLook(look);
+    if (changedClothes) void net.wear(look).then((ok) => ok || ui.toast('No pudimos guardar tu ropa'));
     clearTimeout(lookTimer);
     // Presence allows 5 calls per client every 30 s, so only the final choice is stored.
     const { id, name } = self;
@@ -304,6 +350,20 @@ const handlers = {
   },
 };
 let lookTimer = 0;
+
+/** Applies a look here and tells the beach. */
+function showLook(look: Look) {
+  const me = self && actors.get(self.id);
+  if (!self || !me) return;
+  Object.assign(self, net.lookOf(look));
+  setLook(me, look);
+  if (wardrobe) {
+    wardrobe = { ...wardrobe, look: net.lookOf(look) };
+    ui.setWardrobe(wardrobe);
+  }
+  localStorage.setItem('playa:look', JSON.stringify(net.lookOf(look)));
+  room?.send('look', { id: self.id, ...net.lookOf(look) });
+}
 
 // --- Frame loop -----------------------------------------------------------------
 let previous = performance.now();
@@ -322,9 +382,9 @@ function frame(now: number) {
   world.render(dt, t);
   for (const [id, a] of actors) {
     const p = a.avatar.position();
-    ui.label(id, a.name, world.project(p.x, 2.3, p.z), id === self?.id);
+    ui.label(id, a.name, world.project(p.x, 2.6, p.z), id === self?.id);
   }
-  ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.3, host.position.z), false);
+  ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.6, host.position.z), false);
   requestAnimationFrame(frame);
 }
 world.follow(null);
@@ -334,11 +394,12 @@ requestAnimationFrame(frame);
 function savedLook(): Look {
   try {
     const look = JSON.parse(localStorage.getItem('playa:look') ?? '') as Look;
-    if (SHIRT_COLORS.includes(look.shirt) && SHORTS_COLORS.includes(look.shorts)) return look;
+    const known = validLook({ ...look, top: look.top ?? 'plain', hat: look.hat ?? 'toquilla' });
+    if (known) return known;
   } catch {
     // First visit.
   }
-  return { shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)]!, shorts: SHORTS_COLORS[0]! };
+  return { shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)]!, shorts: SHORTS_COLORS[0]!, top: 'plain', hat: 'toquilla' };
 }
 
 async function start() {
@@ -355,6 +416,9 @@ async function start() {
     try {
       const id = await net.signIn();
       await net.saveProfile(id, entry.name, entry.look);
+      // Owned clothes live in the database, not in this browser.
+      wardrobe = await net.loadWardrobe(id);
+      if (wardrobe) entry.look = { ...entry.look, top: wardrobe.look.top, hat: wardrobe.look.hat };
       const at = freeTile((await net.loadPositions([id])).get(id) ?? spawnPoint(), takenTiles(id));
       self = { id, name: entry.name, ...entry.look, ...at };
       localStorage.setItem('playa:name', entry.name);
@@ -362,6 +426,7 @@ async function start() {
       addActor(id, entry.name, entry.look, at);
       await net.savePosition(at);
       ui.showGame(handlers);
+      if (wardrobe) ui.setWardrobe(wardrobe);
       connect(self);
       window.setTimeout(() => void askCapi({ kind: 'arrival' }, () => host.greet(entry.name)), 1500);
       return;

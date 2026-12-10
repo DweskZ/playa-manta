@@ -104,10 +104,8 @@ export function createWorld(container: HTMLElement): World {
   let pixelBoost = 0;
 
   const pickPixel = (w: number, h: number): number => {
-    const short = Math.min(w, h);
-    let p = 3;
-    if (h >= 1000 || w >= 1800) p = 4;
-    else if (short <= 360) p = 2;
+    let p = 2;
+    if (h >= 1000 || w >= 1800) p = 3;
     return Math.min(6, p + pixelBoost);
   };
 
@@ -138,7 +136,7 @@ export function createWorld(container: HTMLElement): World {
   function frameGoal(): void {
     const aspect = W / H;
     if (following) {
-      goalViewH = aspect < 0.78 ? 17 : 22;
+      goalViewH = aspect < 0.78 ? 15 : 17;
     } else {
       goalViewH = Math.max(fit.h, fit.w / aspect);
       goal.set(fit.cx, fit.cy, fit.cz);

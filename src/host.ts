@@ -10,6 +10,7 @@ const TIPS = [
   'Toca un atún cuando salte en la orilla y corre a pescarlo',
   'Con 12 atunes llenamos la lancha y empieza la fiesta',
   'Invita a alguien con el botón QR',
+  'Con tus atunes puedes comprar ropa de Supabase en la tienda',
   'Manta es la capital mundial del atún',
 ];
 
@@ -18,7 +19,7 @@ const TIPS = [
  * Its voice comes from the AI Edge Function; the scripted lines cover silences and outages.
  */
 export function createHost(scene: THREE.Scene, say: (id: string, text: string) => void) {
-  const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557' });
+  const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557', top: 'hoodie', hat: 'cap' });
   avatar.place(HOST_TILE);
   avatar.object.rotation.y = Math.PI / 4;
   scene.add(avatar.object);

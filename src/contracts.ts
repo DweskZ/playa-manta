@@ -6,9 +6,9 @@ import type * as THREE from 'three';
  * Keep SAND and TUNA_SPAWN in sync with the SQL migrations.
  */
 export const SAND = { minX: -12, maxX: 16, minZ: -10, maxZ: 14 } as const;
-export const TUNA_SPAWN = { x: -13.5, minZ: -8, maxZ: 12 } as const;
+export const TUNA_SPAWN = { x: -16.5, minZ: -8, maxZ: 12 } as const;
 export const WALK_SPEED = 4;
-export const CATCH_DISTANCE = 4;
+export const CATCH_DISTANCE = 7;
 export const CHAT_MAX = 80;
 export const NAME_MAX = 16;
 export const BOAT_GOAL = 12;
@@ -16,9 +16,34 @@ export const BOAT_GOAL = 12;
 export const SHIRT_COLORS = ['#f4f1de', '#e63946', '#f4a261', '#ffd166', '#2a9d8f', '#3a86ff', '#8338ec', '#ff70a6'];
 export const SHORTS_COLORS = ['#1d3557', '#264653', '#6d4c41', '#2b9348', '#9d0208', '#495057'];
 
+export const TOPS = ['plain', 'tee', 'tee_light', 'hoodie'] as const;
+export const HATS = ['toquilla', 'cap', 'cap_gold'] as const;
+export type Top = (typeof TOPS)[number];
+export type Hat = (typeof HATS)[number];
+export type ItemId = Exclude<Top, 'plain'> | Exclude<Hat, 'toquilla'>;
+
+/** Supabase merch, paid with caught tunas. Keep prices in sync with public.shop in SQL. */
+export const SHOP: { id: ItemId; slot: 'top' | 'hat'; name: string; price: number }[] = [
+  { id: 'tee', slot: 'top', name: 'Camiseta Supabase', price: 1 },
+  { id: 'cap', slot: 'hat', name: 'Gorra Supabase', price: 2 },
+  { id: 'tee_light', slot: 'top', name: 'Camiseta clara', price: 2 },
+  { id: 'hoodie', slot: 'top', name: 'Hoodie Supabase', price: 3 },
+  { id: 'cap_gold', slot: 'hat', name: 'Gorra dorada', price: 5 },
+];
+
 export interface Look {
+  /** Plain shirt colour, used when top is 'plain'. */
   shirt: string;
   shorts: string;
+  top: Top;
+  hat: Hat;
+}
+
+/** What the player owns. `tunas` is the spendable balance. */
+export interface Wardrobe {
+  tunas: number;
+  owned: ItemId[];
+  look: Look;
 }
 
 export interface Point {
@@ -43,8 +68,10 @@ export interface Boat {
   parties: number;
 }
 
-export interface LeaderRow extends Look {
+export interface LeaderRow {
   id: string;
+  shirt: string;
+  shorts: string;
   name: string;
   tunas: number;
 }
@@ -95,7 +122,9 @@ export interface TunaModel {
 export interface UIHandlers {
   onChat(text: string): void;
   onWave(): void;
+  /** Any change of colours or owned clothes. */
   onLook(look: Look): void;
+  onBuy(item: ItemId): void;
 }
 
 /** src/ui/index.ts must export: createUI(root: HTMLElement, opts: { tv: boolean; url: string }): UI */
@@ -107,6 +136,8 @@ export interface UI {
   /** Removes the entry screen and shows the HUD. */
   showGame(handlers: UIHandlers): void;
   setOnline(count: number): void;
+  /** Refreshes the balance, owned items and selection in the clothes dialog. */
+  setWardrobe(wardrobe: Wardrobe): void;
   setBoat(boat: Boat): void;
   setLeaders(rows: LeaderRow[], selfId: string | null): void;
   setConnection(state: 'ok' | 'connecting' | 'error'): void;
