@@ -859,9 +859,11 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
       let y = Math.round(pos.y);
       if (!entry.bubbleEl.hidden) {
         // Keep what people say inside the screen.
-        const half = entry.root.offsetWidth / 2 + 6;
+        const half = Math.max(entry.root.offsetWidth, entry.bubbleEl.offsetWidth) / 2 + 6;
         x = Math.round(Math.min(Math.max(x, half), window.innerWidth - half));
-        y = Math.max(y, entry.root.offsetHeight + 8);
+        // On phones the panels at the top take the whole width, so stay below them.
+        const above = entry.root.offsetHeight - Math.min(0, entry.bubbleEl.offsetTop);
+        y = Math.max(y, above + (window.innerWidth < 600 ? 118 : 8));
       }
       entry.root.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
     },
