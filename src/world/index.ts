@@ -136,7 +136,7 @@ export function createWorld(container: HTMLElement): World {
   function frameGoal(): void {
     const aspect = W / H;
     if (following) {
-      goalViewH = aspect < 0.78 ? 15 : 17;
+      goalViewH = aspect < 0.78 ? 13 : 14.5;
     } else {
       goalViewH = Math.max(fit.h, fit.w / aspect);
       goal.set(fit.cx, fit.cy, fit.cz);
