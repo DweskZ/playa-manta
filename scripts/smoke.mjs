@@ -60,6 +60,21 @@ if (tuna) {
   await Promise.all(players.map((p) => p.db.rpc('move', { x: -11, z: tuna.z })));
   const results = await Promise.all(players.map((p) => p.db.rpc('catch_tuna', { tuna_id: tuna.id })));
   check('exactly one of two players wins', results.filter((r) => r.data?.ok).length === 1, JSON.stringify(results.map((r) => r.data ?? r.error)));
+
+  const winner = players[results.findIndex((r) => r.data?.ok)];
+  if (winner) {
+    const free = await winner.db.from('profiles').update({ top: 'hoodie' }).eq('id', winner.id);
+    check('cannot take clothes without paying', Boolean(free.error));
+    const pricey = await winner.db.rpc('buy_item', { item: 'hoodie' });
+    check('cannot buy what it cannot afford', pricey.data?.ok === false);
+    const unowned = await winner.db.rpc('wear', { new_top: 'plain', new_hat: 'cap' });
+    check('cannot wear what it does not own', unowned.data === false);
+    // Two purchases at the same time with one tuna: only one can go through.
+    const twice = await Promise.all([1, 2].map(() => winner.db.rpc('buy_item', { item: 'tee' })));
+    check('one tuna buys exactly one tee', twice.filter((r) => r.data?.ok).length === 1);
+    const { data: me } = await winner.db.from('profiles').select('tunas, owned, top').eq('id', winner.id).single();
+    check('the tee is owned and worn', me.tunas === 0 && me.top === 'tee' && me.owned.length === 1, JSON.stringify(me));
+  }
 }
 await wait(2500);
 check('broadcast arrives', seen.move);
