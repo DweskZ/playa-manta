@@ -8,8 +8,8 @@ import type { Face } from './textures';
 const ARRIVE_EPS = 0.04;
 const TURN_SPEED = 10;
 const ARM_REST = 0.16;
-const DURATION: Record<Pose, number> = { wave: 1.6, fish: 1.1, celebrate: 2.5, dance: 7 };
-const POSE_FACE: Record<Pose, Face> = { wave: 'happy', fish: 'focus', celebrate: 'happy', dance: 'happy' };
+const DURATION: Record<Pose, number> = { wave: 1.6, fish: 1.1, celebrate: 2.5, dance: 7, kick: 0.6 };
+const POSE_FACE: Record<Pose, Face> = { wave: 'happy', fish: 'focus', celebrate: 'happy', dance: 'happy', kick: 'shout' };
 
 /** `seed` is the player id: it picks skin and hair. */
 export function createAvatar(look: Look, seed = 'playa'): Avatar {
@@ -99,6 +99,13 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
       rig.armL.rotation.x = -1.0 * ease;
       rig.kneeL.rotation.x = 0.3 * ease;
       rig.kneeR.rotation.x = 0.3 * ease;
+    } else if (current === 'kick') {
+      const swing = Math.sin(Math.min(1, u * 1.15) * Math.PI * 2);
+      rig.legR.rotation.x = swing * 1.15;
+      rig.kneeR.rotation.x = Math.max(0, swing) * 0.9;
+      rig.armL.rotation.x = swing * 0.8;
+      rig.armR.rotation.x = -swing * 0.8;
+      rig.body.rotation.x = -0.12;
     } else if (current === 'dance') {
       const beat = poseTime * 7.5;
       const sway = Math.sin(beat / 2);
@@ -160,7 +167,7 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
       rig.tuna.visible = next === 'celebrate';
       rig.rod.visible = next === 'fish';
       // Turn around so the face and the fish are visible; fishing looks at the sea.
-      targetYaw = next === 'fish' ? -Math.PI / 2 : Math.PI / 4;
+      if (next !== 'kick') targetYaw = next === 'fish' ? -Math.PI / 2 : Math.PI / 4;
     },
     talk(seconds) {
       talking = seconds;

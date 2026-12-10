@@ -128,6 +128,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
   let nameInput: HTMLInputElement | null = null;
   let entryErrorEl: HTMLParagraphElement | null = null;
   let submitBtn: HTMLButtonElement | null = null;
+  let voteAsked = false;
   let hairButtons: HTMLButtonElement[] = [];
   const showHair = (): void =>
     hairButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(HAIRS[i] === entryLook.hair)));
@@ -801,6 +802,27 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     },
 
     toast: pushToast,
+
+    askVote() {
+      if (voteAsked) return;
+      voteAsked = true;
+      const card = createEl('div', 'pm-ask pm-paper');
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-label', 'Votar por Playa Manta');
+      const words = createEl('p');
+      setText(words, '¡Qué fiesta! ¿Te gustó Playa Manta? Tu voto nos lleva a la final.');
+      const vote = createEl('a', 'pm-btn pm-vote');
+      vote.href = VOTE_URL;
+      vote.target = '_blank';
+      vote.rel = 'noopener';
+      setText(vote, 'Votar');
+      const later = createEl('button', 'pm-btn');
+      later.type = 'button';
+      setText(later, 'Seguir jugando');
+      for (const button of [vote, later]) button.addEventListener('click', () => card.remove());
+      card.append(words, vote, later);
+      root.append(card);
+    },
 
     partyBanner() {
       setText(partyEl, '¡Fiesta del puerto! Entre todos llenaron la lancha');

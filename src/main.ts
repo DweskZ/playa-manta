@@ -1,6 +1,7 @@
 import { HAIRS, HATS, SAND, SHIRT_COLORS, SHOP, SHORTS_COLORS, TOPS } from './contracts';
 import type { Avatar, Boat, ItemId, Look, Player, Point, Tuna, TunaModel, Wardrobe } from './contracts';
 import { createAvatar, createTuna } from './avatar';
+import { createBall, kickTarget } from './ball';
 import { createBoard, freeTile, tileKey } from './board';
 import { createDuelPanel, HANDS, type Hand, isHand, randomHand } from './duel';
 import { createHost, HOST_ID, HOST_NAME } from './host';
@@ -8,6 +9,7 @@ import { createUI } from './ui';
 import { createWorld } from './world';
 import * as net from './net';
 import * as sound from './sound';
+import { shouldResume, watchForUpdates } from './update';
 
 const CHAT_INTERVAL = 1000;
 const tv = new URLSearchParams(location.search).has('tv');
@@ -16,6 +18,7 @@ const ui = createUI(document.querySelector<HTMLElement>('#ui')!, { tv, url: loca
 const world = createWorld(worldEl);
 
 const board = createBoard(world.scene);
+const ball = createBall(world.scene);
 const host = createHost(world.scene, ui.bubble, (p) => freeTile(p, new Set([...actors.values()].map((a) => tileKey(a.goal)))));
 
 /** `goal` is the tile the player occupies or is walking to. */
@@ -188,8 +191,13 @@ setInterval(resolveTile, 900);
 
 worldEl.addEventListener('click', (e) => {
   if (!self) return;
+  sound.unlock();
   if (tuna && world.hits(e.clientX, e.clientY, tuna.model.object)) {
     void goFish(tuna.data);
+    return;
+  }
+  if (world.hits(e.clientX, e.clientY, ball.object)) {
+    void kickBall();
     return;
   }
   if (world.hits(e.clientX, e.clientY, host.avatar.object)) {
@@ -204,6 +212,36 @@ worldEl.addEventListener('click', (e) => {
   const p = world.pickGround(e.clientX, e.clientY);
   if (p) void walkSelf(onSand(p));
 });
+
+// --- Ball -----------------------------------------------------------------------
+let lastKick = 0;
+/** True when this player made the last kick, so they tell newcomers where the ball is. */
+let keepsBall = false;
+
+async function kickBall() {
+  const me = self && actors.get(self.id);
+  if (!self || !me) return;
+  const start = { ...me.avatar.position() };
+  const aim = { ...ball.target };
+  if (Math.hypot(aim.x - start.x, aim.z - start.z) > 2.2 && !(await walkSelf(aim))) return;
+  const now = performance.now();
+  const at = me.avatar.position();
+  // Somebody else may have kicked it away in the meantime.
+  if (!self || now - lastKick < Math.max(900, moveInterval()) || Math.hypot(ball.position.x - at.x, ball.position.z - at.z) > 3.2) return;
+  lastKick = now;
+  const from = { ...ball.position };
+  const kick = { id: self.id, from, to: kickTarget(from, start) };
+  room?.send('kick', kick);
+  keepsBall = true;
+  showKick(kick);
+}
+
+function showKick(e: { id?: string; from: Point; to: Point }) {
+  ball.kick(e.from, e.to);
+  if (!e.id) return;
+  actors.get(e.id)?.avatar.play('kick');
+  sound.play('kick');
+}
 
 // --- Rock, paper, scissors ------------------------------------------------------
 const duelPanel = createDuelPanel(document.querySelector<HTMLElement>('#ui')!);
@@ -262,6 +300,7 @@ function applyBoat(next: Boat) {
     sound.play('party');
     ui.partyBanner();
     host.party();
+    if (self) window.setTimeout(ui.askVote, 9000);
     for (const a of actors.values()) a.avatar.play('dance');
   }
 }
@@ -289,6 +328,7 @@ async function syncPresence(players: Map<string, { id: string; name: string } & 
     setLook(known, p);
   }
   if (missing.length === 0) return;
+  if (keepsBall) room?.send('kick', { from: ball.target, to: ball.target });
   const saved = await net.loadPositions(missing);
   for (const id of missing) {
     const p = players.get(id)!;
@@ -349,6 +389,11 @@ function connect(me: Player | null) {
       if (at.x < 100 || at.x > innerWidth - 100 || at.y < (innerWidth < 600 ? 270 : 150) || at.y > innerHeight - 110) ui.toast(`Capi: ${words}`);
       if (e.action === 'ola') bigWave(host.position, 'Capi');
       else if (e.action === 'wave' || e.action === 'celebrate') host.avatar.play(e.action);
+    },
+    onKick: (e) => {
+      if (!e.from || !e.to || !isPoint(e.from) || !isPoint(e.to)) return;
+      keepsBall = false;
+      showKick({ id: e.id, from: onSand(e.from), to: onSand(e.to) });
     },
     onChallenge: (e) => {
       const rival = actors.get(e.from);
@@ -501,6 +546,7 @@ function frame(now: number) {
   const t = now / 1000;
   for (const a of actors.values()) a.avatar.update(dt, t);
   host.update(dt, t);
+  ball.update(dt);
   if (tuna) {
     tuna.model.update(dt, t);
     if (now > tuna.until) clearTuna();
@@ -542,9 +588,11 @@ async function start() {
     connect(null);
     return;
   }
+  let resume = shouldResume();
   let defaults = { name: localStorage.getItem('playa:name') ?? '', look: savedLook() };
   for (;;) {
-    const entry = await ui.askEntry(defaults);
+    const entry = resume && defaults.name ? defaults : await ui.askEntry(defaults);
+    resume = false;
     sound.unlock();
     defaults = entry;
     ui.setEntering(true);
@@ -571,4 +619,5 @@ async function start() {
     }
   }
 }
+watchForUpdates(document.querySelector<HTMLElement>('#ui')!, tv);
 void start();

@@ -18,6 +18,7 @@
 6. Toca «¡Ola!» y toda la playa levanta los brazos, uno tras otro.
 7. Reacciona con un toque: tu personaje ríe, se enamora, se sorprende, llora o baila.
 8. Toca a otra persona y rétala a **piedra, papel o tijera**. Toda la playa ve quién gana.
+9. Corre hacia la pelota y patéala: vuela igual en todas las pantallas.
 
 **Capi** es un personaje con IA. Da la bienvenida, conoce el marcador y responde si lo nombras en el chat o le hablas de cerca. También puede empezar una ola: pídesela. Si la IA no está disponible, usa frases preparadas.
 

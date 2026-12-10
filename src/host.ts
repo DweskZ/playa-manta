@@ -24,6 +24,7 @@ const TIPS = [
   'Con tus atunes puedes comprar ropa de Supabase en la tienda',
   'Escribe «baila» en el chat y tu personaje bailará',
   'Toca a alguien y rétalo a piedra, papel o tijera. A mí también',
+  'Hay una pelota en la arena: tócala y patéala',
   'Manta es la capital mundial del atún',
 ];
 

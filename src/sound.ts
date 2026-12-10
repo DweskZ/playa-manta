@@ -53,6 +53,10 @@ const SOUNDS = {
     note(780, 0.1, 0.16);
   },
   catch: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.08, 0.2)),
+  kick: () => {
+    note(170, 0, 0.12, 0.14, 'triangle');
+    note(340, 0.03, 0.08, 0.05, 'triangle');
+  },
   chat: () => note(880, 0, 0.06, 0.025, 'triangle'),
   wave: () => wash(1.6, 0.3),
   buy: () => [784, 988, 1319].forEach((f, i) => note(f, i * 0.07, 0.25, 0.05, 'triangle')),

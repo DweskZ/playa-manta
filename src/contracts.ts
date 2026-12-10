@@ -99,7 +99,7 @@ export interface World {
   splash(x: number, z: number): void;
 }
 
-export type Pose = 'wave' | 'fish' | 'celebrate' | 'dance';
+export type Pose = 'wave' | 'fish' | 'celebrate' | 'dance' | 'kick';
 export type Mood = 'happy' | 'love' | 'sad' | 'wow';
 
 /** src/avatar/index.ts must export: createAvatar(look: Look): Avatar and createTuna(): TunaModel */
@@ -152,6 +152,8 @@ export interface UI {
   setConnection(state: 'ok' | 'connecting' | 'error'): void;
   toast(text: string): void;
   partyBanner(): void;
+  /** Invites the player to vote, once per visit. */
+  askVote(): void;
   /** Name tag and bubble anchored above a player. Called every frame, must not cause layout thrashing. */
   label(id: string, name: string, pos: { x: number; y: number; visible: boolean }, self: boolean): void;
   bubble(id: string, text: string): void;
@@ -163,6 +165,8 @@ export interface Events {
   move: { id: string; x: number; z: number };
   chat: { id: string; text: string };
   ola: { id: string };
+  /** The ball flies from one point to another. `id` is missing when it only tells newcomers where it is. */
+  kick: { id?: string; from: Point; to: Point };
   look: { id: string } & Look;
   /** Sent by the database when somebody is challenged to rock, paper, scissors. */
   reto: { duel: string; from: string; to: string };

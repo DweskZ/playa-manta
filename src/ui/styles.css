@@ -1337,3 +1337,36 @@ body {
   font-size: 30px;
   line-height: 1.1;
 }
+
+.pm-ask {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  z-index: 28;
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 24px));
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.pm-ask p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.pm-update {
+  position: absolute;
+  left: 50%;
+  top: 126px;
+  z-index: 26;
+  transform: translateX(-50%);
+  background: #3ecf8e;
+  pointer-events: auto;
+}

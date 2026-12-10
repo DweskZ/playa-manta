@@ -20,6 +20,7 @@ export interface Handlers {
   onWave(e: Events['ola']): void;
   onLook(e: Events['look']): void;
   onCapi(e: Events['capi']): void;
+  onKick(e: Events['kick']): void;
   onChallenge(e: Events['reto']): void;
   onDuel(e: Events['duelo']): void;
   onPresence(players: Map<string, Present>): void;
@@ -144,6 +145,7 @@ export function joinRoom(me: Player | null, on: Handlers): Room {
     .on('broadcast', { event: 'ola' }, ({ payload }) => on.onWave(payload as Events['ola']))
     .on('broadcast', { event: 'look' }, ({ payload }) => on.onLook(payload as Events['look']))
     .on('broadcast', { event: 'capi' }, ({ payload }) => on.onCapi(payload as Events['capi']))
+    .on('broadcast', { event: 'kick' }, ({ payload }) => on.onKick(payload as Events['kick']))
     .on('broadcast', { event: 'reto' }, ({ payload }) => on.onChallenge(payload as Events['reto']))
     .on('broadcast', { event: 'duelo' }, ({ payload }) => on.onDuel(payload as Events['duelo']))
     .on('presence', { event: 'sync' }, () => {
