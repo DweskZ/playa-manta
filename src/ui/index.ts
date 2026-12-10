@@ -163,7 +163,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     nameInput.placeholder = 'Ej. Marina';
 
     const shirtLegend = createEl('p', 'pm-entry__label');
-    setText(shirtLegend, 'Color de camiseta');
+    setText(shirtLegend, 'Color de camisa');
     const shirtField = buildColorSwatches('pm-shirt-entry', SHIRT_COLORS, entryLook.shirt, (c) => {
       entryLook = { ...entryLook, shirt: c };
     });
