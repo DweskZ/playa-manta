@@ -613,7 +613,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
 
   function updateBoatUi(boat: Boat): void {
     const pct = boat.goal > 0 ? Math.min(100, (boat.count / boat.goal) * 100) : 0;
-    const meta = `${boat.count}/${boat.goal} · ${boat.parties} fiestas`;
+    const meta = `${boat.count}/${boat.goal} · ${boat.parties} ${boat.parties === 1 ? 'fiesta' : 'fiestas'}`;
     if (boatProgressFill) boatProgressFill.style.width = `${pct}%`;
     if (boatMeta) setText(boatMeta, meta);
     if (tvBoatProgressFill) tvBoatProgressFill.style.width = `${pct}%`;

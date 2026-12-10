@@ -7,7 +7,6 @@ import { createUI } from './ui';
 import { createWorld } from './world';
 import * as net from './net';
 
-const MOVE_INTERVAL = 700;
 const CHAT_INTERVAL = 1000;
 const tv = new URLSearchParams(location.search).has('tv');
 const worldEl = document.querySelector<HTMLElement>('#world')!;
@@ -55,6 +54,31 @@ function removeActor(id: string) {
 let tuna: { data: Tuna; model: TunaModel; until: number } | null = null;
 let catching = false;
 
+// The sea is often off screen on phones, so a button at the edge points at the tuna.
+const pointer = document.createElement('button');
+pointer.className = 'pm-pointer';
+pointer.type = 'button';
+pointer.hidden = true;
+pointer.innerHTML = '<span class="pm-pointer__arrow" aria-hidden="true"></span><span>¡Atún!</span>';
+pointer.addEventListener('click', () => tuna && void goFish(tuna.data));
+document.querySelector('#ui')!.append(pointer);
+
+function updatePointer(me: Point | null) {
+  if (!tuna || !me) {
+    pointer.hidden = true;
+    return;
+  }
+  const { innerWidth: w, innerHeight: h } = window;
+  const at = world.project(tuna.data.x, 1, tuna.data.z);
+  const seen = at.x > 30 && at.x < w - 30 && at.y > 130 && at.y < h - 130;
+  pointer.hidden = seen || catching;
+  if (pointer.hidden) return;
+  const x = clamp(at.x, 62, w - 62);
+  const y = clamp(at.y, 190, h - 170);
+  pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+  pointer.style.setProperty('--angle', `${Math.atan2(at.y - y, at.x - x)}rad`);
+}
+
 function clearTuna() {
   tuna?.model.dispose();
   tuna = null;
@@ -99,7 +123,7 @@ async function goFish(target: Tuna) {
       ui.toast('¡Pescaste un atún! Cámbialo por ropa en la tienda');
       void refreshWardrobe();
     }
-    else if (result.reason === 'gone') ui.toast('Se te escapó, alguien llegó antes');
+    else if (result.reason === 'gone') ui.toast('Se te escapó. ¡Ya viene otro!');
     else if (result.reason === 'far') ui.toast('Acércate más a la orilla');
     else ui.toast('El mar está agitado, inténtalo otra vez');
   } finally {
@@ -109,11 +133,14 @@ async function goFish(target: Tuna) {
 
 // --- Movement ---------------------------------------------------------------
 let lastMove = 0;
+let online = 1;
+/** Every step reaches everyone, so traffic grows with the square of the crowd. */
+const moveInterval = () => clamp(online * online * 12, 700, 4000);
 let moveTimer = 0;
 
 function announceMove(p: Point) {
   clearTimeout(moveTimer);
-  const wait = MOVE_INTERVAL - (performance.now() - lastMove);
+  const wait = moveInterval() - (performance.now() - lastMove);
   const fire = () => {
     lastMove = performance.now();
     if (self) room?.send('move', { id: self.id, x: p.x, z: p.z });
@@ -188,6 +215,7 @@ async function refreshLeaders() {
 
 // --- Room ---------------------------------------------------------------------
 async function syncPresence(players: Map<string, { id: string; name: string } & Look>) {
+  online = Math.max(1, players.size);
   ui.setOnline(players.size);
   for (const id of [...actors.keys()]) if (id !== self?.id && !players.has(id)) removeActor(id);
 
@@ -379,12 +407,18 @@ function frame(now: number) {
     if (now > tuna.until) clearTuna();
   }
   const me = self && actors.get(self.id);
-  if (me) world.follow(me.avatar.position());
+  const at = me ? me.avatar.position() : null;
+  if (at) {
+    // Near the shore the camera leans towards the tuna so both fit on screen.
+    const lean = tuna && Math.hypot(tuna.data.x - at.x, tuna.data.z - at.z) < 9 ? 0.45 : 0;
+    world.follow(tuna ? { x: at.x + (tuna.data.x - at.x) * lean, z: at.z + (tuna.data.z - at.z) * lean } : at);
+  }
   world.render(dt, t);
   for (const [id, a] of actors) {
     const p = a.avatar.position();
     ui.label(id, a.name, world.project(p.x, 2.95, p.z), id === self?.id);
   }
+  updatePointer(at);
   ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.95, host.position.z), false);
   requestAnimationFrame(frame);
 }

@@ -1180,3 +1180,52 @@ body {
 #about {
   font-variant-ligatures: none;
 }
+
+.pm-party {
+  box-sizing: border-box;
+  width: min(520px, 92vw);
+}
+
+/* Off-screen tuna pointer */
+.pm-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  font: 400 16px/1 var(--pm-font);
+  color: var(--pm-ink);
+  background: #ffd21f;
+  border: var(--pm-border);
+  box-shadow: var(--pm-shadow);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pm-pointer[hidden] {
+  display: none;
+}
+
+.pm-pointer__arrow {
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-right-width: 0;
+  border-left: 14px solid var(--pm-ink);
+  transform: rotate(var(--angle, 0rad));
+}
+
+.pm-pointer:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .pm-toasts {
+    bottom: calc(env(safe-area-inset-bottom) + 122px);
+  }
+}
