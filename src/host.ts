@@ -3,7 +3,7 @@ import { createAvatar } from './avatar';
 import { type Point, SAND } from './contracts';
 
 export const HOST_ID = 'host';
-export const HOST_NAME = 'Capi · guía';
+export const HOST_NAME = 'Capi · guía IA';
 const HOST_TILE: Point = { x: SAND.minX + 9, z: SAND.minZ + 9 };
 
 const TIPS = [
@@ -13,7 +13,10 @@ const TIPS = [
   'Manta es la capital mundial del atún',
 ];
 
-/** Scripted guide. It runs on every device, so it never counts as a person on the beach. */
+/**
+ * Capi's body runs on every device, so it never counts as a person on the beach.
+ * Its voice comes from the AI Edge Function; the scripted lines cover silences and outages.
+ */
 export function createHost(scene: THREE.Scene, say: (id: string, text: string) => void) {
   const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557' });
   avatar.place(HOST_TILE);
@@ -30,9 +33,15 @@ export function createHost(scene: THREE.Scene, say: (id: string, text: string) =
     greet(name: string) {
       if (queue.length < 4) queue.push(`¡Hola, ${name}! Te doy la bienvenida a Playa Manta`);
     },
-    /** Answers when someone asks for help in the chat. */
-    hear(text: string) {
-      if (/\b(ayuda|capi|c[oó]mo)\b/i.test(text)) queue.unshift(TIPS[tip++ % TIPS.length]!);
+    /** Something the AI said, shown right away. */
+    speak(text: string) {
+      queue.length = 0;
+      say(HOST_ID, text);
+      quietUntil = performance.now() / 1000 + 6;
+    },
+    /** Scripted answer for when the AI is not available. */
+    tip() {
+      queue.unshift(TIPS[tip++ % TIPS.length]!);
     },
     party() {
       queue.unshift('¡Llenamos la lancha! ¡Que empiece la fiesta!');

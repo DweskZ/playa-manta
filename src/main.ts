@@ -167,8 +167,6 @@ async function refreshLeaders() {
 }
 
 // --- Room ---------------------------------------------------------------------
-/** Only newcomers get a greeting, not everyone who was already here. */
-let crowdKnown = false;
 async function syncPresence(players: Map<string, { id: string; name: string } & Look>) {
   ui.setOnline(players.size);
   for (const id of [...actors.keys()]) if (id !== self?.id && !players.has(id)) removeActor(id);
@@ -180,18 +178,13 @@ async function syncPresence(players: Map<string, { id: string; name: string } & 
     known.name = p.name;
     setLook(known, p);
   }
-  if (missing.length === 0) {
-    crowdKnown = true;
-    return;
-  }
+  if (missing.length === 0) return;
   const saved = await net.loadPositions(missing);
   for (const id of missing) {
     const p = players.get(id)!;
     if (actors.has(id)) continue;
     addActor(id, p.name, { shirt: p.shirt, shorts: p.shorts }, saved.get(id) ?? spawnPoint());
-    if (crowdKnown) host.greet(p.name);
   }
-  crowdKnown = true;
 }
 
 function setLook(actor: Actor, look: Look) {
@@ -216,7 +209,17 @@ function connect(me: Player | null) {
       if (!actors.has(e.id) || typeof e.text !== 'string') return;
       say(e.id, e.text.slice(0, 80));
     },
-    onWave: (e) => actors.get(e.id)?.avatar.play('wave'),
+    onWave: (e) => {
+      const actor = actors.get(e.id);
+      if (actor) bigWave(actor.avatar.position(), actor.name);
+    },
+    onCapi: (e) => {
+      if (typeof e.text !== 'string') return;
+      capiHeard = true;
+      host.speak(e.text.slice(0, 160));
+      if (e.action === 'ola') bigWave(host.position, 'Capi');
+      else if (e.action === 'wave' || e.action === 'celebrate') host.avatar.play(e.action);
+    },
     onLook: (e) => {
       const actor = actors.get(e.id);
       const valid = SHIRT_COLORS.includes(e.shirt) && SHORTS_COLORS.includes(e.shorts);
@@ -240,8 +243,30 @@ async function loadSharedState() {
 
 function say(id: string, text: string) {
   ui.bubble(id, text);
-  host.hear(text);
   if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
+}
+
+/** A stadium wave: arms go up one after another, spreading from whoever started it. */
+let waveUntil = 0;
+function bigWave(from: Point, name: string) {
+  const now = performance.now();
+  if (now < waveUntil) return;
+  waveUntil = now + 3500;
+  ui.toast(`¡${name} empezó una ola!`);
+  for (const avatar of [...actors.values()].map((a) => a.avatar).concat(host.avatar)) {
+    const p = avatar.position();
+    window.setTimeout(() => avatar.play('wave'), Math.hypot(p.x - from.x, p.z - from.z) * 90);
+  }
+  for (let i = 0; i < 9; i++) {
+    window.setTimeout(() => world.splash(-14.5, SAND.minZ + i * 3), i * 170);
+  }
+}
+
+let capiHeard = false;
+async function askCapi(body: Parameters<typeof net.askCapi>[0], fallback: () => void) {
+  capiHeard = false;
+  const ok = await net.askCapi(body);
+  if (!ok && !capiHeard) fallback();
 }
 
 let lastChat = 0;
@@ -252,11 +277,15 @@ const handlers = {
     lastChat = performance.now();
     room?.send('chat', { id: self.id, text: clean });
     say(self.id, clean);
+    const me = actors.get(self.id)!.avatar.position();
+    const near = Math.hypot(me.x - host.position.x, me.z - host.position.z) < 4.5;
+    if (near || /\b(capi|ayuda)\b/i.test(clean)) void askCapi({ kind: 'chat', message: clean }, host.tip);
   },
   onWave() {
-    if (!self) return;
+    const me = self && actors.get(self.id);
+    if (!self || !me || performance.now() < waveUntil) return;
     room?.send('ola', { id: self.id });
-    actors.get(self.id)?.avatar.play('wave');
+    bigWave(me.avatar.position(), self.name);
   },
   onLook(look: Look) {
     const me = self && actors.get(self.id);
@@ -334,7 +363,7 @@ async function start() {
       await net.savePosition(at);
       ui.showGame(handlers);
       connect(self);
-      host.greet(entry.name);
+      window.setTimeout(() => void askCapi({ kind: 'arrival' }, () => host.greet(entry.name)), 1500);
       return;
     } catch (error) {
       console.warn('Entry failed', error);

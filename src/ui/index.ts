@@ -270,7 +270,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     chatInput = createEl('input', 'pm-chat-bar__input') as HTMLInputElement;
     chatInput.type = 'text';
     chatInput.maxLength = CHAT_MAX;
-    chatInput.placeholder = 'Escribe un mensaje…';
+    chatInput.placeholder = 'Escribe, o pregúntale a Capi…';
     const sendBtn = createEl('button', 'pm-btn pm-btn--teal');
     sendBtn.type = 'button';
     setText(sendBtn, 'Enviar');
@@ -415,7 +415,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     setText(title, 'Tu ropa');
 
     const shirtTitle = createEl('p', 'pm-dialog__section-title');
-    setText(shirtTitle, 'Camiseta');
+    setText(shirtTitle, 'Camisa');
     const shirtField = buildColorSwatches('pm-shirt-look', SHIRT_COLORS, lookShirt, (c) => {
       lookShirt = c;
       handlers?.onLook({ shirt: lookShirt, shorts: lookShorts });

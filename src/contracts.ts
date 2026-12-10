@@ -124,4 +124,6 @@ export interface Events {
   chat: { id: string; text: string };
   ola: { id: string };
   look: { id: string } & Look;
+  /** Sent by the Edge Function: the AI guide talks to the whole beach. */
+  capi: { text: string; action: 'none' | 'wave' | 'celebrate' | 'ola' };
 }

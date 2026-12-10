@@ -709,7 +709,7 @@ body {
   padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 420px) minmax(0, 420px) 1fr;
   grid-template-rows: auto 1fr;
   gap: 20px;
   pointer-events: none;
@@ -721,6 +721,7 @@ body {
 
 .pm-tv__boat {
   grid-column: 1;
+  align-self: start;
   padding: 20px;
 }
 
@@ -738,6 +739,7 @@ body {
 
 .pm-tv__leaders {
   grid-column: 2;
+  align-self: start;
   padding: 16px 20px;
   font-size: 18px;
 }
@@ -763,6 +765,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-self: end;
+  align-self: start;
   gap: 16px;
   text-align: center;
 }
@@ -791,8 +795,22 @@ body {
 }
 
 .pm-tv__qr-caption {
-  margin: 12px 0 0;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--pm-ink);
+  background: var(--pm-yellow);
+  border: 4px solid var(--pm-ink);
   font-family: var(--pm-font-title);
   font-size: clamp(12px, 2vmin, 18px);
   line-height: 1.5;
+}
+/* The pixel font draws "fi" as a ligature that reads like an A. */
+#ui {
+  font-variant-ligatures: none;
+}
+
+@media (min-width: 900px) {
+  .pm-chat-bar {
+    flex: 0 1 560px;
+  }
 }

@@ -17,6 +17,7 @@ export interface Handlers {
   onChat(e: Events['chat']): void;
   onWave(e: Events['ola']): void;
   onLook(e: Events['look']): void;
+  onCapi(e: Events['capi']): void;
   onPresence(players: Map<string, Present>): void;
   onTuna(tuna: Tuna): void;
   onBoat(boat: Boat): void;
@@ -84,6 +85,12 @@ export async function catchTuna(id: string): Promise<CatchResult> {
   return error ? { ok: false, reason: 'error' } : (data as CatchResult);
 }
 
+/** Asks the AI guide. The answer arrives to everyone through Broadcast. */
+export async function askCapi(body: { kind: 'arrival' } | { kind: 'chat'; message: string }): Promise<boolean> {
+  const { error } = await db.functions.invoke('capi', { body });
+  return !error;
+}
+
 export interface Room {
   send<K extends keyof Events>(event: K, payload: Events[K]): void;
   updatePresence(me: Present): void;
@@ -103,6 +110,7 @@ export function joinRoom(me: Player | null, on: Handlers): Room {
     .on('broadcast', { event: 'chat' }, ({ payload }) => on.onChat(payload as Events['chat']))
     .on('broadcast', { event: 'ola' }, ({ payload }) => on.onWave(payload as Events['ola']))
     .on('broadcast', { event: 'look' }, ({ payload }) => on.onLook(payload as Events['look']))
+    .on('broadcast', { event: 'capi' }, ({ payload }) => on.onCapi(payload as Events['capi']))
     .on('presence', { event: 'sync' }, () => {
       const players = new Map<string, Present>();
       for (const [id, metas] of Object.entries(channel.presenceState<Present>())) {
