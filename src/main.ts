@@ -15,7 +15,7 @@ const ui = createUI(document.querySelector<HTMLElement>('#ui')!, { tv, url: loca
 const world = createWorld(worldEl);
 
 const board = createBoard(world.scene);
-const host = createHost(world.scene, ui.bubble);
+const host = createHost(world.scene, ui.bubble, (p) => freeTile(p, new Set([...actors.values()].map((a) => tileKey(a.goal)))));
 
 /** `goal` is the tile the player occupies or is walking to. */
 type Actor = { name: string; look: Look; avatar: Avatar; goal: Point };
@@ -29,7 +29,7 @@ const onSand = (p: Point): Point => ({ x: clamp(p.x, SAND.minX, SAND.maxX), z: c
 
 /** Tiles in use by everyone except the given player. */
 function takenTiles(exceptId: string): Set<string> {
-  const taken = new Set([tileKey(host.position)]);
+  const taken = new Set([tileKey(host.goal)]);
   for (const [id, a] of actors) if (id !== exceptId) taken.add(tileKey(a.goal));
   return taken;
 }

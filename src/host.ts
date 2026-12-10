@@ -1,10 +1,21 @@
 import type * as THREE from 'three';
 import { createAvatar } from './avatar';
+import { freeTile } from './board';
 import { type Point, SAND } from './contracts';
 
 export const HOST_ID = 'host';
 export const HOST_NAME = 'Capi · guía IA';
-const HOST_TILE: Point = { x: SAND.minX + 9, z: SAND.minZ + 9 };
+/** A stroll around the middle of the beach. */
+const ROUTE: Point[] = [
+  { x: SAND.minX + 9, z: SAND.minZ + 9 },
+  { x: SAND.minX + 5, z: SAND.minZ + 13 },
+  { x: SAND.minX + 9, z: SAND.minZ + 17 },
+  { x: SAND.minX + 14, z: SAND.minZ + 15 },
+  { x: SAND.minX + 13, z: SAND.minZ + 9 },
+];
+const STOP_MS = 14000;
+/** The stop depends only on the clock, so every screen agrees without sending a message. */
+const currentStop = () => Math.floor(Date.now() / STOP_MS) % ROUTE.length;
 
 const TIPS = [
   'Toca un atún cuando salte en la orilla y corre a pescarlo',
@@ -19,9 +30,15 @@ const TIPS = [
  * Capi's body runs on every device, so it never counts as a person on the beach.
  * Its voice comes from the AI Edge Function; the scripted lines cover silences and outages.
  */
-export function createHost(scene: THREE.Scene, bubble: (id: string, text: string) => void) {
+export function createHost(
+  scene: THREE.Scene,
+  bubble: (id: string, text: string) => void,
+  freeSpot: (p: Point) => Point,
+) {
   const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557', top: 'hoodie', hat: 'cap' }, 'capi');
-  avatar.place(HOST_TILE);
+  let stop = currentStop();
+  let goal = freeTile(ROUTE[stop]!, new Set());
+  avatar.place(goal);
   avatar.object.rotation.y = Math.PI / 4;
   scene.add(avatar.object);
 
@@ -33,10 +50,17 @@ export function createHost(scene: THREE.Scene, bubble: (id: string, text: string
   const queue: string[] = [];
   let quietUntil = 0;
   let tip = 0;
+  let busyUntil = 0;
 
   return {
     avatar,
-    position: HOST_TILE,
+    get position(): Point {
+      return avatar.position();
+    },
+    /** The tile Capi stands on or walks to. */
+    get goal(): Point {
+      return goal;
+    },
     greet(name: string) {
       if (queue.length < 4) queue.push(`¡Hola, ${name}! Te doy la bienvenida a Playa Manta`);
     },
@@ -59,9 +83,17 @@ export function createHost(scene: THREE.Scene, bubble: (id: string, text: string
     party() {
       queue.unshift('¡Llenamos la lancha! ¡Que empiece la fiesta!');
       avatar.play('dance');
+      busyUntil = performance.now() / 1000 + 8;
     },
     update(dt: number, t: number) {
       avatar.update(dt, t);
+      // Capi stands still while talking, dancing or thinking, then catches up.
+      const due = currentStop();
+      if (due !== stop && t >= quietUntil && t >= busyUntil) {
+        stop = due;
+        goal = freeSpot(ROUTE[stop]!);
+        void avatar.walkTo(goal);
+      }
       if (t < quietUntil) return;
       const next = queue.shift();
       if (next) {
