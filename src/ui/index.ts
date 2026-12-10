@@ -806,8 +806,14 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
       }
       entry.root.style.visibility = 'visible';
       setText(entry.nameEl, name);
-      const x = Math.round(pos.x);
-      const y = Math.round(pos.y);
+      let x = Math.round(pos.x);
+      let y = Math.round(pos.y);
+      if (!entry.bubbleEl.hidden) {
+        // Keep what people say inside the screen.
+        const half = entry.root.offsetWidth / 2 + 6;
+        x = Math.round(Math.min(Math.max(x, half), window.innerWidth - half));
+        y = Math.max(y, entry.root.offsetHeight + 8);
+      }
       entry.root.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
     },
 
