@@ -442,7 +442,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     const qrWrap = createEl('div', 'pm-tv__qr-wrap');
     const qrImg = createEl('img', '', { alt: 'Código QR para entrar a la playa' });
     const qrCaption = createEl('p', 'pm-tv__qr-caption pm-title');
-    setText(qrCaption, 'Escanea y entra a la playa');
+    setText(qrCaption, 'Escanea, juega y vota');
     qrWrap.append(qrImg);
     side.append(onlinePaper, qrWrap, qrCaption);
 
