@@ -137,6 +137,7 @@ async function goFish(target: Tuna) {
     const result = await net.catchTuna(target.id);
     if (result.ok) {
       sound.play('catch');
+      window.setTimeout(ui.askVote, 6000);
       ui.toast('¡Pescaste un atún! Cámbialo por ropa en la tienda');
       void refreshWardrobe();
     }
@@ -292,7 +293,10 @@ function showDuel(from: string, to: string, a: Hand, b: Hand, winner: string | n
     const [best, worst] = winner === from ? [a, b] : [b, a];
     body(winner)?.play('dance');
     body(loser)?.feel('sad');
-    if (winner === self?.id) sound.play('buy');
+    if (winner === self?.id) {
+      sound.play('buy');
+      window.setTimeout(ui.askVote, 6000);
+    }
     ui.toast(`¡${name(winner)} le ganó a ${name(loser)}! ${HANDS[best].name} vence a ${HANDS[worst].name.toLowerCase()}`);
   }, 900);
 }

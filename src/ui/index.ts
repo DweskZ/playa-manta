@@ -810,7 +810,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
       card.setAttribute('role', 'dialog');
       card.setAttribute('aria-label', 'Votar por Playa Manta');
       const words = createEl('p');
-      setText(words, '¡Qué fiesta! ¿Te gustó Playa Manta? Tu voto nos lleva a la final.');
+      setText(words, '¿Te está gustando Playa Manta? Tu voto nos ayuda a llegar a la final.');
       const vote = createEl('a', 'pm-btn pm-vote');
       vote.href = VOTE_URL;
       vote.target = '_blank';

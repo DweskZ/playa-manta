@@ -1363,11 +1363,16 @@ body {
 
 .pm-update {
   position: absolute;
-  left: 50%;
-  top: 172px;
+  /* Centred without transform: the pressed state of every button uses it. */
+  inset: 172px 0 auto;
+  width: fit-content;
+  margin: 0 auto;
   z-index: 26;
   white-space: nowrap;
-  transform: translateX(-50%);
   background: #3ecf8e;
   pointer-events: auto;
+}
+
+.about__note a {
+  color: #3ecf8e;
 }
