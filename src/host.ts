@@ -11,6 +11,7 @@ const TIPS = [
   'Con 12 atunes llenamos la lancha y empieza la fiesta',
   'Invita a alguien con el botón QR',
   'Con tus atunes puedes comprar ropa de Supabase en la tienda',
+  'Escribe «baila» en el chat y tu personaje bailará',
   'Manta es la capital mundial del atún',
 ];
 
@@ -57,7 +58,7 @@ export function createHost(scene: THREE.Scene, bubble: (id: string, text: string
     },
     party() {
       queue.unshift('¡Llenamos la lancha! ¡Que empiece la fiesta!');
-      avatar.play('celebrate');
+      avatar.play('dance');
     },
     update(dt: number, t: number) {
       avatar.update(dt, t);

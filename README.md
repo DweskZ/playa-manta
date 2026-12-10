@@ -8,17 +8,15 @@
 
 **Juega ahora: https://playa-manta.vercel.app** · Modo proyector con QR: https://playa-manta.vercel.app/?tv
 
-<!-- GIF de la playa en vivo -->
-
 ## Cómo jugar
 
 1. Escribe tu nombre, elige tu camisa y entra. No hay registro.
 2. Toca una casilla de la arena para caminar. Cada casilla admite a una sola persona.
 3. Cuando salte un atún en la orilla, tócalo y corre: **el primero que llega se lo lleva**.
 4. Con 12 atunes entre todos, la lancha se llena y empieza la fiesta.
-
 5. Gasta tus atunes en la **Tienda Supabase**: camisetas, hoodie y gorras para tu personaje.
 6. Toca «¡Ola!» y toda la playa levanta los brazos, uno tras otro.
+7. Reacciona con un toque: tu personaje ríe, se enamora, se sorprende, llora o baila.
 
 **Capi** es un personaje con IA. Da la bienvenida, conoce el marcador y responde si lo nombras en el chat o le hablas de cerca. También puede empezar una ola: pídesela. Si la IA no está disponible, usa frases preparadas.
 

@@ -16,6 +16,14 @@ import {
 } from '../contracts';
 import { isMuted, setMuted } from '../sound';
 
+/** Each one travels as a chat message and the character acts it out. */
+const REACTIONS = [
+  ['😂', 'Reír'],
+  ['😍', 'Enamorarse'],
+  ['😮', 'Sorprenderse'],
+  ['😢', 'Llorar'],
+  ['💃', 'Bailar'],
+] as const;
 const VOTE_URL = 'https://supabase.com/builderday/city/manta/p/playa-manta';
 import { drawFishIcon, drawShopItem } from './shop-art';
 
@@ -366,7 +374,16 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     setText(voteLink, 'Votar');
 
     actions.append(waveBtn, qrBtn, shopBtn, voteLink);
-    bottom.append(chatBar, actions);
+    const reactions = createEl('div', 'pm-reactions');
+    for (const [emoji, label] of REACTIONS) {
+      const button = createEl('button', 'pm-btn');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      setText(button, emoji);
+      button.addEventListener('click', () => handlers?.onChat(emoji));
+      reactions.append(button);
+    }
+    bottom.append(reactions, chatBar, actions);
 
     hud.append(topLeft, topRight, bottom);
     root.append(hud);

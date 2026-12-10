@@ -74,8 +74,10 @@ function updatePointer(me: Point | null) {
   const seen = at.x > 30 && at.x < w - 30 && at.y > 130 && at.y < h - 130;
   pointer.hidden = seen || catching;
   if (pointer.hidden) return;
-  const x = clamp(at.x, 62, w - 62);
-  const y = clamp(at.y, 190, h - 170);
+  let x = clamp(at.x, 62, w - 62);
+  const y = clamp(at.y, 190, h - 222);
+  // Step aside from the player's own name and bubble, which sit near the centre.
+  if (Math.abs(x - w / 2) < 130 && Math.abs(y - h / 2) < 260) x = clamp(w / 2 + (x < w / 2 ? -150 : 150), 62, w - 62);
   pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
   pointer.style.setProperty('--angle', `${Math.atan2(at.y - y, at.x - x)}rad`);
 }
@@ -204,7 +206,7 @@ function applyBoat(next: Boat) {
     sound.play('party');
     ui.partyBanner();
     host.party();
-    for (const a of actors.values()) a.avatar.play('celebrate');
+    for (const a of actors.values()) a.avatar.play('dance');
   }
 }
 
@@ -313,7 +315,15 @@ function say(id: string, text: string) {
   sound.play('chat');
   ui.bubble(id, text);
   actors.get(id)?.avatar.talk(Math.min(0.8 + text.length * 0.05, 4));
-  if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
+  const avatar = actors.get(id)?.avatar;
+  if (!avatar) return;
+  // Characters react to what people write, so no extra message is needed.
+  if (/\b(hola|chao|adi[oó]s)/i.test(text)) avatar.play('wave');
+  else if (/💃|🕺|\b(baila|bailo|bailemos|fiesta)/i.test(text)) avatar.play('dance');
+  if (/(ja){2,}|(je){2,}|\blol\b|😂|🤣|😀|😄/i.test(text)) avatar.feel('happy');
+  else if (/❤|😍|🥰|te (amo|quiero)|me encanta|hermos|lind/i.test(text)) avatar.feel('love');
+  else if (/😢|😭|:\(|triste|perd[ií]|se fue/i.test(text)) avatar.feel('sad');
+  else if (/😮|😱|wow|guau|incre[ií]ble|qu[eé] bac[aá]n/i.test(text)) avatar.feel('wow');
 }
 
 /** A stadium wave: arms go up one after another, spreading from whoever started it. */
@@ -349,7 +359,7 @@ let lastChat = 0;
 const handlers = {
   onChat(text: string) {
     const clean = text.trim().slice(0, 80);
-    if (!self || !clean || performance.now() - lastChat < CHAT_INTERVAL) return;
+    if (!self || !clean || performance.now() - lastChat < Math.max(CHAT_INTERVAL, moveInterval())) return;
     lastChat = performance.now();
     room?.send('chat', { id: self.id, text: clean });
     say(self.id, clean);

@@ -95,7 +95,8 @@ export interface World {
   splash(x: number, z: number): void;
 }
 
-export type Pose = 'wave' | 'fish' | 'celebrate';
+export type Pose = 'wave' | 'fish' | 'celebrate' | 'dance';
+export type Mood = 'happy' | 'love' | 'sad' | 'wow';
 
 /** src/avatar/index.ts must export: createAvatar(look: Look): Avatar and createTuna(): TunaModel */
 export interface Avatar {
@@ -110,6 +111,8 @@ export interface Avatar {
   play(pose: Pose): void;
   /** Moves the mouth for a while, when a chat message appears. */
   talk(seconds: number): void;
+  /** Holds an expression for a few seconds. */
+  feel(mood: Mood): void;
   update(dt: number, t: number): void;
   dispose(): void;
 }

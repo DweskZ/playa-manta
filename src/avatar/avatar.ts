@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import type { Avatar, Look, Point, Pose } from '../contracts';
+import type { Avatar, Look, Mood, Point, Pose } from '../contracts';
 import { WALK_SPEED } from '../contracts';
 import { buildBody } from './body';
 import { lerpYaw } from './shared';
@@ -8,8 +8,8 @@ import type { Face } from './textures';
 const ARRIVE_EPS = 0.04;
 const TURN_SPEED = 10;
 const ARM_REST = 0.16;
-const DURATION: Record<Pose, number> = { wave: 1.6, fish: 1.1, celebrate: 2.5 };
-const POSE_FACE: Record<Pose, Face> = { wave: 'happy', fish: 'focus', celebrate: 'happy' };
+const DURATION: Record<Pose, number> = { wave: 1.6, fish: 1.1, celebrate: 2.5, dance: 7 };
+const POSE_FACE: Record<Pose, Face> = { wave: 'happy', fish: 'focus', celebrate: 'happy', dance: 'happy' };
 
 /** `seed` is the player id: it picks skin and hair. */
 export function createAvatar(look: Look, seed = 'playa'): Avatar {
@@ -26,6 +26,8 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
   let pose: Pose | null = null;
   let poseTime = 0;
   let talking = 0;
+  let mood: Mood | null = null;
+  let moodTime = 0;
   let face: Face = 'idle';
 
   function showFace(next: Face): void {
@@ -97,6 +99,22 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
       rig.armL.rotation.x = -1.0 * ease;
       rig.kneeL.rotation.x = 0.3 * ease;
       rig.kneeR.rotation.x = 0.3 * ease;
+    } else if (current === 'dance') {
+      const beat = poseTime * 7.5;
+      const sway = Math.sin(beat / 2);
+      rig.body.rotation.z = sway * 0.16 * ease;
+      rig.body.position.y = Math.abs(Math.sin(beat / 2)) * 0.12;
+      rig.head.rotation.z = -sway * 0.2 * ease;
+      rig.armL.rotation.z = -ARM_REST - (1.3 + sway) * ease;
+      rig.armR.rotation.z = ARM_REST + (1.3 - sway) * ease;
+      rig.elbowL.rotation.x = -0.9 * ease;
+      rig.elbowR.rotation.x = -0.9 * ease;
+      rig.legL.rotation.x = -Math.max(0, sway) * 0.7 * ease;
+      rig.kneeL.rotation.x = Math.max(0, sway) * 1.0 * ease;
+      rig.legR.rotation.x = -Math.max(0, -sway) * 0.7 * ease;
+      rig.kneeR.rotation.x = Math.max(0, -sway) * 1.0 * ease;
+      // A full turn halfway through, then back to face the camera.
+      if (u > 0.45 && u < 0.62) yaw += dt * 11;
     } else {
       const hop = Math.abs(Math.sin(u * Math.PI * 4));
       rig.body.position.y = hop * 0.32;
@@ -148,6 +166,10 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
       talking = seconds;
       if (!walkTarget) targetYaw = Math.PI / 4;
     },
+    feel(next) {
+      mood = next;
+      moodTime = 4.5;
+    },
     update(dt, t) {
       if (walkTarget) {
         const dx = walkTarget.x - x;
@@ -169,16 +191,19 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
       } else if (pose) act(pose, dt);
       else idle(t);
 
-      yaw = lerpYaw(yaw, targetYaw, dt, TURN_SPEED);
+      const spinning = pose === 'dance' && poseTime > 3.1 && poseTime < 4.4;
+      if (!spinning) yaw = lerpYaw(yaw, targetYaw, dt, TURN_SPEED);
       rig.root.position.set(x, 0, z);
       rig.root.rotation.y = yaw;
 
       talking = Math.max(0, talking - dt);
+      moodTime = Math.max(0, moodTime - dt);
       const blinking = (t + phase * 0.6) % 3.4 < 0.13;
       if (talking > 0) {
         const beat = Math.floor(t * 9) % 4;
         showFace(beat === 0 ? 'shout' : beat === 2 ? 'idle' : 'talk');
-      } else if (pose) showFace(POSE_FACE[pose]);
+      } else if (mood && moodTime > 0) showFace(mood);
+      else if (pose) showFace(POSE_FACE[pose]);
       else showFace(blinking ? 'blink' : 'idle');
     },
     dispose() {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Look } from '../contracts';
 
-export type Face = 'idle' | 'blink' | 'talk' | 'shout' | 'happy' | 'focus';
+export type Face = 'idle' | 'blink' | 'talk' | 'shout' | 'happy' | 'focus' | 'love' | 'sad' | 'wow';
 
 const cache = new Map<string, THREE.Texture>();
 
@@ -72,6 +72,10 @@ export function faceTexture(skin: string, blush: string, face: Face): THREE.Text
       } else if (face === 'blink') {
         g.arc(x, eyeY - 6, 13, Math.PI * 0.15, Math.PI * 0.85);
         g.stroke();
+      } else if (face === 'love') {
+        oval(g, x - 8, eyeY - 6, 10, 10, '#e5304f');
+        oval(g, x + 8, eyeY - 6, 10, 10, '#e5304f');
+        polygon(g, '#e5304f', [[x - 17, eyeY - 2], [x + 17, eyeY - 2], [x, eyeY + 18]]);
       } else {
         const tall = face === 'focus' ? 12 : 18;
         oval(g, x, eyeY, 15, tall + 2, '#ffffff');
@@ -81,9 +85,10 @@ export function faceTexture(skin: string, blush: string, face: Face): THREE.Text
       // Brows
       g.lineWidth = 6;
       g.beginPath();
-      const lift = face === 'focus' ? 24 : 31;
-      g.moveTo(x - 12, eyeY - lift + (face === 'focus' && side > 0 ? 6 : 0));
-      g.lineTo(x + 12, eyeY - lift + (face === 'focus' && side < 0 ? 6 : 0));
+      const lift = face === 'focus' ? 24 : face === 'wow' ? 38 : 31;
+      const slant = face === 'sad' ? 10 : 0;
+      g.moveTo(x - 12, eyeY - lift + (face === 'focus' && side > 0 ? 6 : 0) + (side < 0 ? slant : 0));
+      g.lineTo(x + 12, eyeY - lift + (face === 'focus' && side < 0 ? 6 : 0) + (side > 0 ? slant : 0));
       g.stroke();
     }
 
@@ -95,6 +100,15 @@ export function faceTexture(skin: string, blush: string, face: Face): THREE.Text
       g.beginPath();
       g.arc(mid, mouthY - 13, 17, Math.PI * 0.16, Math.PI * 0.84);
       g.stroke();
+    } else if (face === 'sad') {
+      g.strokeStyle = lips;
+      g.lineWidth = 6.5;
+      g.beginPath();
+      g.arc(mid, mouthY + 13, 15, Math.PI * 1.18, Math.PI * 1.82);
+      g.stroke();
+      oval(g, mid + 40, eyeY + 27, 6, 9, '#6cc6ff');
+    } else if (face === 'wow') {
+      oval(g, mid, mouthY + 2, 11, 14, lips);
     } else if (face === 'talk' || face === 'focus') {
       oval(g, mid, mouthY, 9, 8, lips);
     } else {

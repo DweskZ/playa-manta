@@ -1261,3 +1261,21 @@ body {
   color: #10251b;
   background: #3ecf8e;
 }
+
+.pm-reactions {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 4px;
+}
+
+.pm-reactions .pm-btn {
+  padding: 4px 8px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+@media (max-width: 520px) {
+  .pm-toasts {
+    bottom: calc(env(safe-area-inset-bottom) + 174px);
+  }
+}
