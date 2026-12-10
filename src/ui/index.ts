@@ -664,6 +664,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
       }
 
       return new Promise<{ name: string; look: Look }>((resolve) => {
+        document.documentElement.classList.add('pm-landing');
         entryResolve = resolve;
       });
     },
@@ -681,6 +682,8 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
 
     showGame(h: UIHandlers) {
       handlers = h;
+      document.documentElement.classList.remove('pm-landing');
+      window.scrollTo(0, 0);
       entryPanel?.remove();
       entryPanel = null;
 

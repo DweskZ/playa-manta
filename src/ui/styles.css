@@ -1028,3 +1028,155 @@ body {
 .pm-shop-card button {
   font-size: 14px;
 }
+
+/* Landing: explains the game under the entry card, until the player walks in. */
+#about {
+  display: none;
+}
+
+.pm-landing,
+.pm-landing body {
+  height: auto;
+  overflow: visible;
+}
+
+.pm-landing #ui {
+  position: absolute;
+  height: 100svh;
+}
+
+.pm-landing .pm-label {
+  display: none;
+}
+
+.pm-landing #about {
+  position: relative;
+  z-index: 5;
+  display: block;
+  padding: 0 20px 64px;
+  font: 400 20px/1.35 var(--pm-font);
+  color: var(--pm-ink);
+}
+
+#about h1,
+#about h2,
+#about h3,
+#about p,
+#about dl,
+#about dd,
+#about ol {
+  margin: 0;
+}
+
+.about__hero {
+  box-sizing: border-box;
+  max-width: 1080px;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 430px 0 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #fff;
+  text-shadow: 2px 2px 0 var(--pm-ink), -1px -1px 0 var(--pm-ink), 1px -1px 0 var(--pm-ink), -1px 1px 0 var(--pm-ink);
+}
+
+.about__title {
+  font: 400 clamp(26px, 5.4vw, 60px) / 1.25 var(--pm-font-title);
+  text-shadow: 5px 5px 0 var(--pm-ink);
+}
+
+.about__pitch {
+  max-width: 24em;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.about__panel {
+  box-sizing: border-box;
+  max-width: 1080px;
+  margin: 0 auto 40px;
+  padding: 32px 24px;
+  display: grid;
+  gap: 24px;
+  background: var(--pm-paper);
+  border: var(--pm-border);
+  box-shadow: 6px 6px 0 var(--pm-ink);
+}
+
+.about__panel--dark {
+  background: #1c1c1c;
+  color: #f4f4f4;
+}
+
+.about__panel h2 {
+  font: 400 clamp(16px, 2.6vw, 26px) / 1.4 var(--pm-font-title);
+}
+
+.about__panel--dark h2,
+.about__panel--dark dt,
+.about__panel--dark a {
+  color: #3ecf8e;
+}
+
+.about__panel h3,
+.about__stack dt {
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.about__steps,
+.about__stack {
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 24px;
+  list-style: none;
+}
+
+.about__end {
+  text-align: center;
+}
+
+.about__cta {
+  display: inline-block;
+  padding: 16px 28px;
+  font-size: 24px;
+  color: #fff;
+  text-decoration: none;
+  background: #c8452b;
+  border: var(--pm-border);
+  box-shadow: 4px 4px 0 var(--pm-ink);
+}
+
+#about a:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 3px;
+}
+
+@media (min-width: 900px) {
+  .about__hero {
+    padding: 0 420px 0 0;
+    justify-content: center;
+  }
+
+  .pm-landing .pm-entry {
+    left: auto;
+    right: max(24px, calc(50% - 540px));
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+/* Solid plates keep the hero text readable over the live beach. */
+.about__hero p {
+  align-self: flex-start;
+  padding: 10px 14px;
+  background: #12343b;
+  border: var(--pm-border);
+  text-shadow: none;
+}
+
+#about {
+  font-variant-ligatures: none;
+}

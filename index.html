@@ -4,12 +4,50 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#16697a" />
-    <meta name="description" content="Una playa multijugador en vivo en Manta, la capital mundial del atún." />
+    <meta name="description" content="Juega en vivo con toda la playa: camina, chatea, pesca atunes y llenen juntos la lancha para encender la fiesta. Un mundo pixel art de Manta hecho con Three.js y Supabase." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>" />
-    <title>Playa Manta</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Playa Manta · la playa multijugador en vivo" />
+    <meta property="og:description" content="Juega en vivo con toda la playa: camina, chatea, pesca atunes y llenen juntos la lancha para encender la fiesta. Un mundo pixel art de Manta hecho con Three.js y Supabase." />
+    <meta property="og:url" content="https://playa-manta.vercel.app/" />
+    <meta property="og:image" content="https://playa-manta.vercel.app/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Playa Manta · la playa multijugador en vivo</title>
   </head>
   <body>
     <div id="world"></div>
+    <main id="about">
+      <header class="about__hero">
+        <p class="about__place">Manta, Ecuador · Capital mundial del atún</p>
+        <h1 class="about__title">Playa Manta</h1>
+        <p class="about__pitch">Una playa multijugador que pasa en vivo. Entra con tu nombre, pesca atunes con los demás y llenen la lancha para encender la fiesta.</p>
+        <p class="about__note">Sin registro. Funciona en el celular.</p>
+      </header>
+      <section class="about__panel">
+        <h2>Cómo se juega</h2>
+        <ol class="about__steps">
+          <li><h3>Entra</h3><p>Escribe tu nombre y elige el color de tu camisa. Ya estás en la arena con todos.</p></li>
+          <li><h3>Pesca</h3><p>Cuando salte un atún, tócalo. Si dos personas lo tocan a la vez, solo una se lo lleva.</p></li>
+          <li><h3>Llenen la lancha</h3><p>Cada atún suma para todos. Con 12, cae la noche y empieza la fiesta.</p></li>
+          <li><h3>Estrena ropa</h3><p>Paga con tus atunes camisetas, hoodie y gorras en la Tienda Supabase.</p></li>
+        </ol>
+        <p>Haz una ola y toda la playa levantará los brazos. ¿Dudas? Pregúntale a Capi, el guía.</p>
+      </section>
+      <section class="about__panel about__panel--dark">
+        <h2>Supabase mueve la playa</h2>
+        <dl class="about__stack">
+          <div><dt>Auth</dt><dd>Entras sin correo ni contraseña, con una sesión anónima.</dd></div>
+          <div><dt>Presence</dt><dd>Muestra quién está en la playa.</dd></div>
+          <div><dt>Broadcast</dt><dd>Lleva los pasos, el chat y las olas a todas las pantallas.</dd></div>
+          <div><dt>Postgres Changes</dt><dd>Avisa cuando aparece un atún o avanza la lancha.</dd></div>
+          <div><dt>Postgres y RLS</dt><dd>La base decide quién pescó y quién pagó. El navegador no puede hacer trampa.</dd></div>
+          <div><dt>Cron</dt><dd>Suelta atunes nuevos cada pocos segundos.</dd></div>
+          <div><dt>Edge Functions</dt><dd>Conecta a Capi con la IA sin exponer la clave.</dd></div>
+        </dl>
+        <p><a href="https://github.com/DweskZ/playa-manta">Ver el código en GitHub</a></p>
+      </section>
+      <p class="about__end"><a class="about__cta" href="#ui">Entrar a la playa</a></p>
+    </main>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
