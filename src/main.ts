@@ -1,4 +1,307 @@
-const root = document.querySelector<HTMLElement>('#ui')!;
-const title = document.createElement('h1');
-title.textContent = 'Playa Manta: la marea está subiendo…';
-root.append(title);
+import { SAND, SHIRT_COLORS, SHORTS_COLORS } from './contracts';
+import type { Avatar, Boat, Look, Player, Point, Tuna, TunaModel } from './contracts';
+import { createAvatar, createTuna } from './avatar';
+import { createUI } from './ui';
+import { createWorld } from './world';
+import * as net from './net';
+
+const MOVE_INTERVAL = 700;
+const CHAT_INTERVAL = 1000;
+const tv = new URLSearchParams(location.search).has('tv');
+const worldEl = document.querySelector<HTMLElement>('#world')!;
+const ui = createUI(document.querySelector<HTMLElement>('#ui')!, { tv, url: location.origin });
+const world = createWorld(worldEl);
+
+type Actor = { name: string; look: Look; avatar: Avatar };
+const actors = new Map<string, Actor>();
+let self: Player | null = null;
+let room: net.Room | null = null;
+let boat: Boat | null = null;
+
+const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+const onSand = (p: Point): Point => ({ x: clamp(p.x, SAND.minX, SAND.maxX), z: clamp(p.z, SAND.minZ, SAND.maxZ) });
+const spawnPoint = (): Point => ({ x: -6 + Math.random() * 10, z: -2 + Math.random() * 9 });
+const isPoint = (p: Point) => Number.isFinite(p.x) && Number.isFinite(p.z);
+
+function addActor(id: string, name: string, look: Look, at: Point): Actor {
+  const avatar = createAvatar(look);
+  avatar.place(at);
+  world.scene.add(avatar.object);
+  const actor = { name, look, avatar };
+  actors.set(id, actor);
+  return actor;
+}
+
+function removeActor(id: string) {
+  actors.get(id)?.avatar.dispose();
+  actors.delete(id);
+  ui.removeLabel(id);
+}
+
+// --- Tuna -------------------------------------------------------------------
+let tuna: { data: Tuna; model: TunaModel; until: number } | null = null;
+let catching = false;
+
+function clearTuna() {
+  tuna?.model.dispose();
+  tuna = null;
+}
+
+function showTuna(data: Tuna) {
+  if (data.caught_by) {
+    if (tuna?.data.id === data.id) {
+      world.splash(data.x, data.z);
+      clearTuna();
+    }
+    const winner = actors.get(data.caught_by);
+    winner?.avatar.play('celebrate');
+    if (winner && data.caught_by !== self?.id) ui.toast(`${winner.name} pescó un atún`);
+    scheduleLeaders();
+    return;
+  }
+  if (tuna?.data.id === data.id) return;
+  // Device clocks drift, so the lifetime is measured locally and the server has the last word.
+  const left = clamp(Date.parse(data.expires_at) - Date.now(), 4000, 14000);
+  clearTuna();
+  const model = createTuna();
+  model.object.position.set(data.x, 0, data.z);
+  world.scene.add(model.object);
+  world.splash(data.x, data.z);
+  tuna = { data, model, until: performance.now() + left };
+}
+
+async function goFish(target: Tuna) {
+  if (!self || catching) return;
+  const me = actors.get(self.id);
+  if (!me) return;
+  const arrived = await walkSelf(onSand(target));
+  if (!arrived) return;
+  catching = true;
+  try {
+    me.avatar.play('fish');
+    // The server checks the saved position, so it must land before the catch.
+    await net.savePosition(me.avatar.position());
+    const result = await net.catchTuna(target.id);
+    if (result.ok) ui.toast('¡Pescaste un atún!');
+    else if (result.reason === 'gone') ui.toast('Se te escapó, alguien llegó antes');
+    else if (result.reason === 'far') ui.toast('Acércate más a la orilla');
+    else ui.toast('El mar está agitado, inténtalo otra vez');
+  } finally {
+    catching = false;
+  }
+}
+
+// --- Movement ---------------------------------------------------------------
+let lastMove = 0;
+let moveTimer = 0;
+
+function announceMove(p: Point) {
+  clearTimeout(moveTimer);
+  const wait = MOVE_INTERVAL - (performance.now() - lastMove);
+  const fire = () => {
+    lastMove = performance.now();
+    if (self) room?.send('move', { id: self.id, x: p.x, z: p.z });
+    void net.savePosition(p);
+  };
+  if (wait <= 0) fire();
+  else moveTimer = window.setTimeout(fire, wait);
+}
+
+function walkSelf(p: Point): Promise<boolean> {
+  const me = self && actors.get(self.id);
+  if (!me) return Promise.resolve(false);
+  announceMove(p);
+  return me.avatar.walkTo(p);
+}
+
+worldEl.addEventListener('click', (e) => {
+  if (!self) return;
+  if (tuna && world.hits(e.clientX, e.clientY, tuna.model.object)) {
+    void goFish(tuna.data);
+    return;
+  }
+  const p = world.pickGround(e.clientX, e.clientY);
+  if (p) void walkSelf(onSand(p));
+});
+
+// --- Boat and leaderboard -----------------------------------------------------
+function applyBoat(next: Boat) {
+  const party = boat !== null && next.parties > boat.parties;
+  boat = next;
+  world.setBoat(next);
+  ui.setBoat(next);
+  if (party) {
+    world.party();
+    ui.partyBanner();
+    for (const a of actors.values()) a.avatar.play('celebrate');
+  }
+}
+
+let leadersTimer = 0;
+function scheduleLeaders() {
+  clearTimeout(leadersTimer);
+  leadersTimer = window.setTimeout(refreshLeaders, 400 + Math.random() * 600);
+}
+async function refreshLeaders() {
+  ui.setLeaders(await net.loadLeaders(), self?.id ?? null);
+}
+
+// --- Room ---------------------------------------------------------------------
+async function syncPresence(players: Map<string, { id: string; name: string } & Look>) {
+  ui.setOnline(players.size);
+  for (const id of [...actors.keys()]) if (id !== self?.id && !players.has(id)) removeActor(id);
+
+  const missing = [...players.keys()].filter((id) => id !== self?.id && !actors.has(id));
+  for (const [id, p] of players) {
+    const known = actors.get(id);
+    if (!known || id === self?.id) continue;
+    known.name = p.name;
+    setLook(known, p);
+  }
+  if (missing.length === 0) return;
+  const saved = await net.loadPositions(missing);
+  for (const id of missing) {
+    const p = players.get(id)!;
+    if (!actors.has(id)) addActor(id, p.name, { shirt: p.shirt, shorts: p.shorts }, saved.get(id) ?? spawnPoint());
+  }
+}
+
+function setLook(actor: Actor, look: Look) {
+  if (actor.look.shirt === look.shirt && actor.look.shorts === look.shorts) return;
+  actor.look = { shirt: look.shirt, shorts: look.shorts };
+  actor.avatar.setLook(actor.look);
+}
+
+function connect(me: Player | null) {
+  ui.setConnection('connecting');
+  room = net.joinRoom(me, {
+    onMove: (e) => {
+      if (e.id !== self?.id && isPoint(e)) void actors.get(e.id)?.avatar.walkTo(onSand(e));
+    },
+    onChat: (e) => {
+      if (!actors.has(e.id) || typeof e.text !== 'string') return;
+      say(e.id, e.text.slice(0, 80));
+    },
+    onWave: (e) => actors.get(e.id)?.avatar.play('wave'),
+    onLook: (e) => {
+      const actor = actors.get(e.id);
+      const valid = SHIRT_COLORS.includes(e.shirt) && SHORTS_COLORS.includes(e.shorts);
+      if (actor && valid) setLook(actor, e);
+    },
+    onPresence: (players) => void syncPresence(players),
+    onTuna: showTuna,
+    onBoat: applyBoat,
+    onStatus: (state) => {
+      ui.setConnection(state);
+      if (state === 'ok') void loadSharedState();
+    },
+  });
+}
+
+async function loadSharedState() {
+  const [savedBoat, savedTuna] = await Promise.all([net.loadBoat(), net.loadTuna(), refreshLeaders()]);
+  if (savedBoat) applyBoat(savedBoat);
+  if (savedTuna && Date.parse(savedTuna.expires_at) > Date.now()) showTuna(savedTuna);
+}
+
+function say(id: string, text: string) {
+  ui.bubble(id, text);
+  if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
+}
+
+let lastChat = 0;
+const handlers = {
+  onChat(text: string) {
+    const clean = text.trim().slice(0, 80);
+    if (!self || !clean || performance.now() - lastChat < CHAT_INTERVAL) return;
+    lastChat = performance.now();
+    room?.send('chat', { id: self.id, text: clean });
+    say(self.id, clean);
+  },
+  onWave() {
+    if (!self) return;
+    room?.send('ola', { id: self.id });
+    actors.get(self.id)?.avatar.play('wave');
+  },
+  onLook(look: Look) {
+    const me = self && actors.get(self.id);
+    if (!self || !me) return;
+    Object.assign(self, look);
+    setLook(me, look);
+    localStorage.setItem('playa:look', JSON.stringify(look));
+    room?.send('look', { id: self.id, ...look });
+    clearTimeout(lookTimer);
+    // Presence allows 5 calls per client every 30 s, so only the final choice is stored.
+    const { id, name } = self;
+    lookTimer = window.setTimeout(() => {
+      room?.updatePresence({ id, name, ...look });
+      void net.saveLook(id, look).catch(() => ui.toast('No pudimos guardar tu ropa'));
+    }, 7000);
+  },
+};
+let lookTimer = 0;
+
+// --- Frame loop -----------------------------------------------------------------
+let previous = performance.now();
+function frame(now: number) {
+  const dt = Math.min((now - previous) / 1000, 0.1);
+  previous = now;
+  const t = now / 1000;
+  for (const a of actors.values()) a.avatar.update(dt, t);
+  if (tuna) {
+    tuna.model.update(dt, t);
+    if (now > tuna.until) clearTuna();
+  }
+  const me = self && actors.get(self.id);
+  if (me) world.follow(me.avatar.position());
+  world.render(dt, t);
+  for (const [id, a] of actors) {
+    const p = a.avatar.position();
+    ui.label(id, a.name, world.project(p.x, 2.3, p.z), id === self?.id);
+  }
+  requestAnimationFrame(frame);
+}
+world.follow(null);
+requestAnimationFrame(frame);
+
+// --- Start ------------------------------------------------------------------------
+function savedLook(): Look {
+  try {
+    const look = JSON.parse(localStorage.getItem('playa:look') ?? '') as Look;
+    if (SHIRT_COLORS.includes(look.shirt) && SHORTS_COLORS.includes(look.shorts)) return look;
+  } catch {
+    // First visit.
+  }
+  return { shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)]!, shorts: SHORTS_COLORS[0]! };
+}
+
+async function start() {
+  if (tv) {
+    ui.showGame(handlers);
+    connect(null);
+    return;
+  }
+  let defaults = { name: localStorage.getItem('playa:name') ?? '', look: savedLook() };
+  for (;;) {
+    const entry = await ui.askEntry(defaults);
+    defaults = entry;
+    ui.setEntering(true);
+    try {
+      const id = await net.signIn();
+      await net.saveProfile(id, entry.name, entry.look);
+      const at = (await net.loadPositions([id])).get(id) ?? spawnPoint();
+      self = { id, name: entry.name, ...entry.look, ...at };
+      localStorage.setItem('playa:name', entry.name);
+      localStorage.setItem('playa:look', JSON.stringify(entry.look));
+      addActor(id, entry.name, entry.look, at);
+      await net.savePosition(at);
+      ui.showGame(handlers);
+      connect(self);
+      return;
+    } catch (error) {
+      console.warn('Entry failed', error);
+      ui.setEntering(false, 'No pudimos conectar con la playa. Inténtalo otra vez.');
+    }
+  }
+}
+void start();
