@@ -160,7 +160,7 @@ export function createAvatar(look: Look, seed = 'playa'): Avatar {
     position: () => ({ x, z }),
     setLook: (next) => rig.dress(next),
     play(next) {
-      if (walkTarget) return;
+      if (walkTarget || (pose === 'dance' && next === 'dance')) return;
       endPose();
       rest();
       pose = next;

@@ -6,6 +6,7 @@ import { createBoard, freeTile, tileKey } from './board';
 import { createDuelPanel, HANDS, type Hand, isHand, randomHand } from './duel';
 import { createHost, HOST_ID, HOST_NAME } from './host';
 import { createUI } from './ui';
+import { createParty } from './party';
 import { createWorld } from './world';
 import * as net from './net';
 import * as sound from './sound';
@@ -19,6 +20,13 @@ const world = createWorld(worldEl);
 
 const board = createBoard(world.scene);
 const ball = createBall(world.scene);
+const party = createParty(world.scene);
+// Whoever stops walking during the party joins the dance.
+setInterval(() => {
+  if (!party.active) return;
+  for (const a of actors.values()) a.avatar.play('dance');
+  host.avatar.play('dance');
+}, 900);
 const host = createHost(world.scene, ui.bubble, (p) => freeTile(p, new Set([...actors.values()].map((a) => tileKey(a.goal)))));
 
 /** `goal` is the tile the player occupies or is walking to. */
@@ -291,18 +299,21 @@ function showDuel(from: string, to: string, a: Hand, b: Hand, winner: string | n
 
 // --- Boat and leaderboard -----------------------------------------------------
 function applyBoat(next: Boat) {
-  const party = boat !== null && next.parties > boat.parties;
+  const filled = boat !== null && next.parties > boat.parties;
   boat = next;
   world.setBoat(next);
   ui.setBoat(next);
-  if (party) {
-    world.party();
-    sound.play('party');
-    ui.partyBanner();
-    host.party();
-    if (self) window.setTimeout(ui.askVote, 9000);
-    for (const a of actors.values()) a.avatar.play('dance');
-  }
+  if (filled) celebrate();
+}
+
+function celebrate() {
+  party.start();
+  world.party();
+  sound.play('party');
+  ui.partyBanner();
+  host.party();
+  if (self) window.setTimeout(ui.askVote, 15000);
+  for (const a of actors.values()) a.avatar.play('dance');
 }
 
 let leadersTimer = 0;
@@ -547,6 +558,7 @@ function frame(now: number) {
   for (const a of actors.values()) a.avatar.update(dt, t);
   host.update(dt, t);
   ball.update(dt);
+  party.update(dt, self ? (actors.get(self.id)?.avatar.position() ?? null) : null);
   if (tuna) {
     tuna.model.update(dt, t);
     if (now > tuna.until) clearTuna();
@@ -619,5 +631,8 @@ async function start() {
     }
   }
 }
+// On the projector, F rehearses the party on that screen only.
+if (tv) window.addEventListener('keydown', (e) => e.key.toLowerCase() === 'f' && !party.active && celebrate());
+if (import.meta.env.DEV) Object.assign(window, { celebrate });
 watchForUpdates(document.querySelector<HTMLElement>('#ui')!, tv);
 void start();

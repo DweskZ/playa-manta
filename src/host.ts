@@ -89,7 +89,7 @@ export function createHost(
     party() {
       queue.unshift('¡Llenamos la lancha! ¡Que empiece la fiesta!');
       avatar.play('dance');
-      busyUntil = performance.now() / 1000 + 8;
+      busyUntil = performance.now() / 1000 + 14;
     },
     update(dt: number, t: number) {
       avatar.update(dt, t);

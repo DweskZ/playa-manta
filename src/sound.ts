@@ -60,11 +60,23 @@ const SOUNDS = {
   chat: () => note(880, 0, 0.06, 0.025, 'triangle'),
   wave: () => wash(1.6, 0.3),
   buy: () => [784, 988, 1319].forEach((f, i) => note(f, i * 0.07, 0.25, 0.05, 'triangle')),
-  party: () =>
-    [523, 523, 659, 784, 659, 784, 1047, 784, 880, 1047, 1319, 1047].forEach((f, i) => {
-      note(f, i * 0.16, 0.18);
-      note(f / 4, i * 0.16, 0.14, 0.07, 'triangle');
-    }),
+  /** Fourteen seconds of dance music at 120 beats per minute. */
+  party: () => {
+    const roots = [131, 175, 196, 175];
+    const melody = [523, 0, 659, 784, 0, 784, 880, 784, 698, 0, 880, 1047, 0, 880, 784, 659];
+    for (let beat = 0; beat < 27; beat++) {
+      const at = beat * 0.5;
+      const root = roots[Math.floor(beat / 4) % roots.length]!;
+      note(62, at, 0.16, 0.22, 'sine');
+      note(root, at + 0.25, 0.18, 0.09, 'triangle');
+      note(root * 1.5, at + 0.375, 0.1, 0.05, 'triangle');
+      note(6200, at + 0.25, 0.04, 0.012);
+      for (const half of [0, 1]) {
+        const pitch = melody[(beat * 2 + half) % melody.length]!;
+        if (pitch) note(pitch, at + half * 0.25, 0.2, 0.035);
+      }
+    }
+  },
 };
 
 export function play(name: keyof typeof SOUNDS): void {

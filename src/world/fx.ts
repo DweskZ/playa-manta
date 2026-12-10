@@ -69,7 +69,7 @@ export function createFx(scene: THREE.Scene): Fx {
       }
     },
     startParty() {
-      partyLeft = 8;
+      partyLeft = 14;
       nextRocket = 0;
     },
     update(_t, dt) {

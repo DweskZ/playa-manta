@@ -17,10 +17,10 @@ const DAY = {
   bg: new THREE.Color('#8fd3f4'),
 };
 const DUSK = {
-  sun: new THREE.Color('#ff9a62'),
-  sky: new THREE.Color('#a68ae6'),
-  ground: new THREE.Color('#e8949a'),
-  bg: new THREE.Color('#3a2a6e'),
+  sun: new THREE.Color('#d6ccff'),
+  sky: new THREE.Color('#7a6cff'),
+  ground: new THREE.Color('#b04fb8'),
+  bg: new THREE.Color('#140f38'),
 };
 
 export function createWorld(container: HTMLElement): World {
@@ -196,10 +196,10 @@ export function createWorld(container: HTMLElement): World {
       partyK += (goalK - partyK) * (1 - Math.exp(-dt * 2.5));
       if (Math.abs(partyK - goalK) < 0.002) partyK = goalK;
       sun.color.copy(DAY.sun).lerp(DUSK.sun, partyK);
-      sun.intensity = 2.6 - 0.7 * partyK;
+      sun.intensity = 2.6 - 0.5 * partyK;
       hemi.color.copy(DAY.sky).lerp(DUSK.sky, partyK);
       hemi.groundColor.copy(DAY.ground).lerp(DUSK.ground, partyK);
-      hemi.intensity = 1.5 - 0.3 * partyK;
+      hemi.intensity = 1.5 + 0.2 * partyK;
       (scene.background as THREE.Color).copy(DAY.bg).lerp(DUSK.bg, partyK);
 
       for (const p of parts) p.update(t, dt, partyK);
@@ -299,7 +299,7 @@ export function createWorld(container: HTMLElement): World {
       nature.setBoat(boat);
     },
     party() {
-      partyTime = 8;
+      partyTime = 14;
       fx.startParty();
     },
     splash(x, z) {
