@@ -5,12 +5,16 @@ import {
   NAME_MAX,
   SHIRT_COLORS,
   SHORTS_COLORS,
+  SHOP,
   type Boat,
+  type ItemId,
   type LeaderRow,
   type Look,
   type UI,
   type UIHandlers,
+  type Wardrobe,
 } from '../contracts';
+import { drawFishIcon, drawShopItem } from './shop-art';
 
 export type { UI } from '../contracts';
 
@@ -110,7 +114,12 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
   let entryErrorEl: HTMLParagraphElement | null = null;
   let submitBtn: HTMLButtonElement | null = null;
   let entryResolve: ((v: { name: string; look: Look }) => void) | null = null;
-  let entryLook: Look = { shirt: SHIRT_COLORS[0], shorts: SHORTS_COLORS[0] };
+  let entryLook: Look = {
+    shirt: SHIRT_COLORS[0],
+    shorts: SHORTS_COLORS[0],
+    top: 'plain',
+    hat: 'toquilla',
+  };
 
   let hud: HTMLDivElement | null = null;
   let tvPanel: HTMLDivElement | null = null;
@@ -133,9 +142,33 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
   let lastChatSent = 0;
 
   let qrBackdrop: HTMLDivElement | null = null;
-  let lookBackdrop: HTMLDivElement | null = null;
-  let lookShirt = entryLook.shirt;
-  let lookShorts = entryLook.shorts;
+  let shopBackdrop: HTMLDivElement | null = null;
+  let shopGridEl: HTMLDivElement | null = null;
+  let shopBalanceRow: HTMLDivElement | null = null;
+  let shopSwatchesWrap: HTMLDivElement | null = null;
+  let shopColorHint: HTMLParagraphElement | null = null;
+  let shopBtn: HTMLButtonElement | null = null;
+  let shopKeyHandler: ((e: KeyboardEvent) => void) | null = null;
+  let wardrobe: Wardrobe = {
+    tunas: 0,
+    owned: [],
+    look: { ...entryLook },
+  };
+  const buyPending = new Set<ItemId>();
+
+  function formatAtunCount(n: number): string {
+    return n === 1 ? '1 atún' : `${n} atunes`;
+  }
+
+  function updateShopBtnLabel(): void {
+    if (!shopBtn) return;
+    setText(shopBtn, `Tienda · ${wardrobe.tunas}`);
+  }
+
+  function applyLook(look: Look): void {
+    wardrobe = { ...wardrobe, look: { ...look } };
+    handlers?.onLook(wardrobe.look);
+  }
 
   function mountBase(): void {
     root.append(labelsLayer, connectionBar, partyEl, toastsEl);
@@ -307,12 +340,12 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     setText(qrBtn, 'QR');
     qrBtn.addEventListener('click', () => openQrDialog());
 
-    const lookBtn = createEl('button', 'pm-btn');
-    lookBtn.type = 'button';
-    setText(lookBtn, 'Ropa');
-    lookBtn.addEventListener('click', () => openLookDialog());
+    shopBtn = createEl('button', 'pm-btn pm-btn--shop');
+    shopBtn.type = 'button';
+    updateShopBtnLabel();
+    shopBtn.addEventListener('click', () => openShopDialog());
 
-    actions.append(waveBtn, qrBtn, lookBtn);
+    actions.append(waveBtn, qrBtn, shopBtn);
     bottom.append(chatBar, actions);
 
     hud.append(topLeft, topRight, bottom);
@@ -402,49 +435,180 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     qrBackdrop = null;
   }
 
-  function openLookDialog(): void {
-    if (lookBackdrop) closeLookDialog();
-    lookBackdrop = createEl('div', 'pm-dialog-backdrop pm-interactive');
-    const dialog = createEl('div', 'pm-dialog pm-paper', {
-      role: 'dialog',
-      'aria-modal': 'true',
-      'aria-labelledby': 'pm-look-title',
-    });
-    const title = createEl('h2', 'pm-dialog__title pm-title');
-    title.id = 'pm-look-title';
-    setText(title, 'Tu ropa');
+  function itemWorn(id: ItemId, slot: 'top' | 'hat', look: Look): boolean {
+    return slot === 'top' ? look.top === id : look.hat === id;
+  }
+
+  function buildShopGrid(): void {
+    if (!shopGridEl) return;
+    shopGridEl.replaceChildren();
+    const look = wardrobe.look;
+    for (const item of SHOP) {
+      const card = createEl('article', 'pm-shop-card');
+      if (itemWorn(item.id, item.slot, look)) card.classList.add('pm-shop-card--worn');
+
+      const preview = createEl('canvas', 'pm-shop-card__art');
+      preview.width = 24;
+      preview.height = 24;
+      drawShopItem(preview, item.id);
+
+      const name = createEl('p', 'pm-shop-card__name');
+      setText(name, item.name);
+
+      const action = createEl('button', 'pm-btn pm-btn--shop-action');
+      action.type = 'button';
+      const owned = wardrobe.owned.includes(item.id);
+      const worn = itemWorn(item.id, item.slot, look);
+      const pending = buyPending.has(item.id);
+
+      if (worn) {
+        setText(action, 'Quitar');
+        action.classList.add('pm-btn--supabase');
+        action.addEventListener('click', () => {
+          const next: Look = { ...wardrobe.look };
+          if (item.slot === 'top') next.top = 'plain';
+          else next.hat = 'toquilla';
+          applyLook(next);
+          refreshShopDialog();
+        });
+      } else if (owned) {
+        setText(action, 'Poner');
+        action.addEventListener('click', () => {
+          const next: Look = { ...wardrobe.look };
+          if (item.slot === 'top') next.top = item.id as Look['top'];
+          else next.hat = item.id as Look['hat'];
+          applyLook(next);
+          refreshShopDialog();
+        });
+      } else if (wardrobe.tunas >= item.price) {
+        setText(action, `Comprar · ${formatAtunCount(item.price)}`);
+        action.classList.add('pm-btn--supabase');
+        action.disabled = pending;
+        action.addEventListener('click', () => {
+          if (!handlers || buyPending.has(item.id)) return;
+          buyPending.add(item.id);
+          action.disabled = true;
+          handlers.onBuy(item.id);
+        });
+      } else {
+        const missing = item.price - wardrobe.tunas;
+        setText(action, `Te faltan ${missing}`);
+        action.disabled = true;
+      }
+
+      card.append(preview, name, action);
+      shopGridEl.append(card);
+    }
+  }
+
+  function buildShopSwatches(): void {
+    if (!shopSwatchesWrap) return;
+    shopSwatchesWrap.replaceChildren();
+    const look = wardrobe.look;
 
     const shirtTitle = createEl('p', 'pm-dialog__section-title');
     setText(shirtTitle, 'Camisa');
-    const shirtField = buildColorSwatches('pm-shirt-look', SHIRT_COLORS, lookShirt, (c) => {
-      lookShirt = c;
-      handlers?.onLook({ shirt: lookShirt, shorts: lookShorts });
+    const shirtField = buildColorSwatches('pm-shirt-shop', SHIRT_COLORS, look.shirt, (c) => {
+      applyLook({ ...wardrobe.look, shirt: c });
+      refreshShopDialog();
     });
 
     const shortsTitle = createEl('p', 'pm-dialog__section-title');
     setText(shortsTitle, 'Pantalón');
-    const shortsField = buildColorSwatches('pm-shorts-look', SHORTS_COLORS, lookShorts, (c) => {
-      lookShorts = c;
-      handlers?.onLook({ shirt: lookShirt, shorts: lookShorts });
+    const shortsField = buildColorSwatches('pm-shorts-shop', SHORTS_COLORS, look.shorts, (c) => {
+      applyLook({ ...wardrobe.look, shorts: c });
+      refreshShopDialog();
     });
 
-    const closeBtn = createEl('button', 'pm-btn');
+    shopSwatchesWrap.append(shirtTitle, shirtField, shortsTitle, shortsField);
+  }
+
+  function refreshShopDialog(): void {
+    if (shopBalanceRow) {
+      const fish = shopBalanceRow.querySelector('canvas');
+      const label = shopBalanceRow.querySelector('.pm-shop-balance__text');
+      if (label) setText(label as HTMLElement, `Tienes ${formatAtunCount(wardrobe.tunas)}`);
+      if (fish instanceof HTMLCanvasElement) drawFishIcon(fish);
+    }
+    buildShopGrid();
+    buildShopSwatches();
+    if (shopColorHint) {
+      shopColorHint.hidden = wardrobe.look.top === 'plain';
+    }
+    updateShopBtnLabel();
+  }
+
+  function openShopDialog(): void {
+    if (shopBackdrop) closeShopDialog();
+    shopBackdrop = createEl('div', 'pm-dialog-backdrop pm-interactive');
+    const dialog = createEl('div', 'pm-dialog pm-dialog--shop', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'pm-shop-title',
+    });
+
+    const header = createEl('header', 'pm-shop-header');
+    const title = createEl('h2', 'pm-shop-header__title pm-title');
+    title.id = 'pm-shop-title';
+    setText(title, 'Tienda Supabase');
+    const tagline = createEl('p', 'pm-shop-header__tagline');
+    setText(tagline, 'Paga con los atunes que pescas');
+    shopBalanceRow = createEl('div', 'pm-shop-balance');
+    const fishCanvas = createEl('canvas', 'pm-shop-balance__fish');
+    fishCanvas.width = 12;
+    fishCanvas.height = 10;
+    drawFishIcon(fishCanvas);
+    const balanceText = createEl('span', 'pm-shop-balance__text pm-title');
+    shopBalanceRow.append(fishCanvas, balanceText);
+    header.append(title, tagline, shopBalanceRow);
+
+    const scroll = createEl('div', 'pm-dialog__scroll');
+
+    shopGridEl = createEl('div', 'pm-shop-grid');
+    scroll.append(shopGridEl);
+
+    const freeSection = createEl('section', 'pm-shop-free');
+    const freeTitle = createEl('h3', 'pm-dialog__section-title pm-shop-free__title');
+    setText(freeTitle, 'Colores gratis');
+    shopSwatchesWrap = createEl('div', 'pm-shop-free__swatches');
+    shopColorHint = createEl('p', 'pm-shop-hint');
+    setText(shopColorHint, 'El color de camisa se ve con la camisa normal');
+    shopColorHint.hidden = wardrobe.look.top === 'plain';
+    freeSection.append(freeTitle, shopSwatchesWrap, shopColorHint);
+    scroll.append(freeSection);
+
+    const footer = createEl('div', 'pm-dialog__footer');
+    const closeBtn = createEl('button', 'pm-btn pm-btn--shop-close');
     closeBtn.type = 'button';
-    setText(closeBtn, 'Listo');
-    closeBtn.addEventListener('click', () => closeLookDialog());
+    setText(closeBtn, 'Cerrar');
+    closeBtn.addEventListener('click', () => closeShopDialog());
+    footer.append(closeBtn);
 
-    dialog.append(title, shirtTitle, shirtField, shortsTitle, shortsField, closeBtn);
-    lookBackdrop.append(dialog);
-    lookBackdrop.addEventListener('click', (e) => {
-      if (e.target === lookBackdrop) closeLookDialog();
+    dialog.append(header, scroll, footer);
+    shopBackdrop.append(dialog);
+    shopBackdrop.addEventListener('click', (e) => {
+      if (e.target === shopBackdrop) closeShopDialog();
     });
-    root.append(lookBackdrop);
+    shopKeyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeShopDialog();
+    };
+    window.addEventListener('keydown', shopKeyHandler);
+    root.append(shopBackdrop);
+    refreshShopDialog();
     closeBtn.focus();
   }
 
-  function closeLookDialog(): void {
-    lookBackdrop?.remove();
-    lookBackdrop = null;
+  function closeShopDialog(): void {
+    if (shopKeyHandler) {
+      window.removeEventListener('keydown', shopKeyHandler);
+      shopKeyHandler = null;
+    }
+    shopBackdrop?.remove();
+    shopBackdrop = null;
+    shopGridEl = null;
+    shopBalanceRow = null;
+    shopSwatchesWrap = null;
+    shopColorHint = null;
   }
 
   function updateBoatUi(boat: Boat): void {
@@ -483,8 +647,6 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
   const ui: UI = {
     askEntry(defaults) {
       entryLook = { ...defaults.look };
-      lookShirt = defaults.look.shirt;
-      lookShorts = defaults.look.shorts;
 
       if (opts.tv) {
         return Promise.resolve({
@@ -533,6 +695,18 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
 
     setOnline(count) {
       updateOnlineUi(count);
+    },
+
+    setWardrobe(w) {
+      if (opts.tv) return;
+      wardrobe = {
+        tunas: w.tunas,
+        owned: [...w.owned],
+        look: { ...w.look },
+      };
+      buyPending.clear();
+      updateShopBtnLabel();
+      if (shopBackdrop) refreshShopDialog();
     },
 
     setBoat(boat) {

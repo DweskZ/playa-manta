@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap');
 
 :root {
   --pm-teal: #16697a;
@@ -12,9 +12,12 @@
   --pm-ink: #1a1a1a;
   --pm-border: 3px solid var(--pm-ink);
   --pm-shadow: 4px 4px 0 var(--pm-ink);
-  --pm-font: 'Pixelify Sans', system-ui, -apple-system, Segoe UI, sans-serif;
-  --pm-font-title: 'Press Start 2P', 'Pixelify Sans', monospace;
+  --pm-font: 'VT323', system-ui, -apple-system, Segoe UI, sans-serif;
+  --pm-font-title: 'Press Start 2P', monospace;
   --pm-touch: 44px;
+  --pm-supa: #3ecf8e;
+  --pm-supa-dark: #249361;
+  --pm-shop-header: #1c1c1c;
 }
 
 *,
@@ -60,6 +63,7 @@ body {
 
 .pm-title {
   font-family: var(--pm-font-title);
+  font-size-adjust: none;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -356,6 +360,7 @@ body {
 
 .pm-leaders__title {
   font-family: var(--pm-font-title);
+  font-size-adjust: none;
   font-size: 9px;
   margin: 0 0 8px;
 }
@@ -458,7 +463,38 @@ body {
 .pm-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.pm-btn--shop {
+  font-size: 13px;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 390px) {
+  .pm-hud__bottom {
+    gap: 6px;
+  }
+
+  .pm-chat-bar {
+    flex: 1 1 100%;
+  }
+
+  .pm-actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .pm-actions .pm-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
 }
 
 /* Dialog */
@@ -525,6 +561,171 @@ body {
   gap: 8px;
 }
 
+/* Shop / wardrobe dialog */
+.pm-dialog--shop {
+  width: min(420px, 100%);
+  max-height: min(88dvh, 640px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--pm-paper);
+  border: var(--pm-border);
+  box-shadow: var(--pm-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pm-shop-header {
+  background: var(--pm-shop-header);
+  color: #f4f4f4;
+  padding: 14px 14px 12px;
+  border-bottom: 3px solid var(--pm-supa);
+  flex-shrink: 0;
+}
+
+.pm-shop-header__title {
+  font-size: 11px;
+  margin: 0 0 6px;
+  color: var(--pm-supa);
+  line-height: 1.45;
+}
+
+.pm-shop-header__tagline {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #e8e8e8;
+  line-height: 1.35;
+}
+
+.pm-shop-balance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #2a2a2a;
+  border: 2px solid var(--pm-supa);
+  border-radius: 2px;
+}
+
+.pm-shop-balance__fish {
+  width: 24px;
+  height: 20px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.pm-shop-balance__text {
+  font-size: 13px;
+  color: #fff;
+  line-height: 1.4;
+}
+
+.pm-dialog__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pm-dialog__footer {
+  flex-shrink: 0;
+  padding: 10px 14px 14px;
+  border-top: 2px solid var(--pm-ink);
+  background: var(--pm-paper);
+}
+
+.pm-btn--shop-close {
+  width: 100%;
+  min-height: var(--pm-touch);
+}
+
+.pm-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 521px) {
+  .pm-shop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pm-shop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  background: #fff;
+  border: var(--pm-border);
+  box-shadow: 2px 2px 0 var(--pm-ink);
+}
+
+.pm-shop-card--worn {
+  background: #e8fff4;
+  box-shadow:
+    0 0 0 2px var(--pm-supa),
+    2px 2px 0 var(--pm-ink);
+}
+
+.pm-shop-card__art {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  border: 2px solid var(--pm-ink);
+  background: #f0ebe0;
+}
+
+.pm-shop-card__name {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.3;
+  color: var(--pm-ink);
+}
+
+.pm-btn--shop-action {
+  width: 100%;
+  font-size: 11px;
+  padding: 8px 6px;
+  min-height: var(--pm-touch);
+  line-height: 1.25;
+}
+
+.pm-btn--supabase {
+  background: var(--pm-supa);
+  color: #0d2b1f;
+  font-weight: 700;
+}
+
+.pm-btn--supabase:hover {
+  filter: brightness(1.06);
+}
+
+.pm-shop-free__title {
+  margin: 0 0 6px;
+}
+
+.pm-shop-free__swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-shop-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #3d3d3d;
+}
+
 /* Connection */
 .pm-connection {
   position: absolute;
@@ -550,6 +751,7 @@ body {
   padding: 16px 20px;
   text-align: center;
   font-family: var(--pm-font-title);
+  font-size-adjust: none;
   font-size: clamp(10px, 2.8vw, 14px);
   line-height: 1.6;
   color: var(--pm-paper);
@@ -801,11 +1003,13 @@ body {
   background: var(--pm-yellow);
   border: 4px solid var(--pm-ink);
   font-family: var(--pm-font-title);
+  font-size-adjust: none;
   font-size: clamp(12px, 2vmin, 18px);
   line-height: 1.5;
 }
-/* The pixel font draws "fi" as a ligature that reads like an A. */
+/* VT323 is narrow and small, so every text size is scaled up evenly. */
 #ui {
+  font-size-adjust: 0.56;
   font-variant-ligatures: none;
 }
 
@@ -813,4 +1017,14 @@ body {
   .pm-chat-bar {
     flex: 0 1 560px;
   }
+}
+
+/* Browsers reset font-size-adjust on form controls. */
+#ui button,
+#ui input {
+  font-size-adjust: 0.56;
+}
+
+.pm-shop-card button {
+  font-size: 14px;
 }
