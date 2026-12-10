@@ -1,0 +1,622 @@
+import './styles.css';
+import QRCode from 'qrcode';
+import {
+  CHAT_MAX,
+  NAME_MAX,
+  SHIRT_COLORS,
+  SHORTS_COLORS,
+  type Boat,
+  type LeaderRow,
+  type Look,
+  type UI,
+  type UIHandlers,
+} from '../contracts';
+
+export type { UI } from '../contracts';
+
+type LabelEntry = {
+  root: HTMLDivElement;
+  nameEl: HTMLSpanElement;
+  bubbleEl: HTMLDivElement;
+  bubbleTimer: ReturnType<typeof setTimeout> | null;
+};
+
+function createEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  attrs?: Record<string, string>,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      node.setAttribute(key, value);
+    }
+  }
+  return node;
+}
+
+function setText(node: HTMLElement, text: string): void {
+  node.textContent = text;
+}
+
+function buildColorSwatches(
+  name: string,
+  colors: readonly string[],
+  selected: string,
+  onChange: (color: string) => void,
+): HTMLFieldSetElement {
+  const field = createEl('fieldset', 'pm-dialog__swatches');
+  field.setAttribute('role', 'radiogroup');
+  for (const color of colors) {
+    const label = createEl('label', 'pm-swatch');
+    const input = createEl('input') as HTMLInputElement;
+    input.type = 'radio';
+    input.name = name;
+    input.value = color;
+    input.checked = color === selected;
+    const chip = createEl('span', 'pm-swatch__chip');
+    chip.style.backgroundColor = color;
+    input.addEventListener('change', () => {
+      if (input.checked) onChange(color);
+    });
+    label.append(input, chip);
+    field.append(label);
+  }
+  return field;
+}
+
+async function qrDataUrl(url: string, width: number): Promise<string> {
+  return QRCode.toDataURL(url, {
+    width,
+    margin: 2,
+    color: { dark: '#1a1a1a', light: '#ffffff' },
+    errorCorrectionLevel: 'M',
+  });
+}
+
+export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }): UI {
+  root.replaceChildren();
+
+  const labelsLayer = createEl('div', 'pm-labels');
+  const labelCache = new Map<string, LabelEntry>();
+
+  const connectionBar = createEl('div', 'pm-connection pm-paper');
+  connectionBar.hidden = true;
+
+  const partyEl = createEl('div', 'pm-party pm-wood pm-title');
+  partyEl.hidden = true;
+  let partyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const toastsEl = createEl('div', 'pm-toasts');
+  toastsEl.setAttribute('aria-live', 'polite');
+  toastsEl.setAttribute('aria-relevant', 'additions');
+
+  function pushToast(text: string): void {
+    const items = [...toastsEl.children];
+    while (items.length >= 3) {
+      items.shift()?.remove();
+    }
+    const el = createEl('div', 'pm-toast pm-wood');
+    setText(el, text);
+    toastsEl.append(el);
+    window.setTimeout(() => {
+      el.remove();
+    }, 3200);
+  }
+
+  let entryPanel: HTMLDivElement | null = null;
+  let nameInput: HTMLInputElement | null = null;
+  let entryErrorEl: HTMLParagraphElement | null = null;
+  let submitBtn: HTMLButtonElement | null = null;
+  let entryResolve: ((v: { name: string; look: Look }) => void) | null = null;
+  let entryLook: Look = { shirt: SHIRT_COLORS[0], shorts: SHORTS_COLORS[0] };
+
+  let hud: HTMLDivElement | null = null;
+  let tvPanel: HTMLDivElement | null = null;
+  let handlers: UIHandlers | null = null;
+
+  let boatProgressFill: HTMLDivElement | null = null;
+  let boatMeta: HTMLParagraphElement | null = null;
+  let tvBoatProgressFill: HTMLDivElement | null = null;
+  let tvBoatMeta: HTMLParagraphElement | null = null;
+
+  let onlineEl: HTMLSpanElement | null = null;
+  let onlineHint: HTMLParagraphElement | null = null;
+  let tvOnlineEl: HTMLSpanElement | null = null;
+
+  let leadersList: HTMLUListElement | null = null;
+  let tvLeadersList: HTMLUListElement | null = null;
+  let leadersSelfId: string | null = null;
+
+  let chatInput: HTMLInputElement | null = null;
+  let lastChatSent = 0;
+
+  let qrBackdrop: HTMLDivElement | null = null;
+  let lookBackdrop: HTMLDivElement | null = null;
+  let lookShirt = entryLook.shirt;
+  let lookShorts = entryLook.shorts;
+
+  function mountBase(): void {
+    root.append(labelsLayer, connectionBar, partyEl, toastsEl);
+  }
+
+  function buildEntry(): void {
+    if (opts.tv) return;
+
+    entryPanel = createEl('div', 'pm-entry pm-paper pm-interactive');
+    const title = createEl('h1', 'pm-entry__title pm-title');
+    setText(title, 'Playa Manta');
+    const tagline = createEl('p', 'pm-entry__tagline');
+    setText(tagline, 'La capital mundial del atún, en vivo');
+
+    const nameLabel = createEl('label', 'pm-entry__label');
+    setText(nameLabel, 'Tu nombre');
+    const nameId = 'pm-entry-name';
+    nameLabel.setAttribute('for', nameId);
+
+    nameInput = createEl('input', 'pm-entry__input') as HTMLInputElement;
+    nameInput.id = nameId;
+    nameInput.type = 'text';
+    nameInput.autocomplete = 'off';
+    nameInput.maxLength = NAME_MAX;
+    nameInput.placeholder = 'Ej. Marina';
+
+    const shirtLegend = createEl('p', 'pm-entry__label');
+    setText(shirtLegend, 'Color de camiseta');
+    const shirtField = buildColorSwatches('pm-shirt-entry', SHIRT_COLORS, entryLook.shirt, (c) => {
+      entryLook = { ...entryLook, shirt: c };
+    });
+    shirtField.className = 'pm-entry__swatches';
+
+    entryErrorEl = createEl('p', 'pm-entry__error');
+
+    submitBtn = createEl('button', 'pm-btn pm-btn--coral pm-entry__submit pm-interactive');
+    submitBtn.type = 'button';
+    setText(submitBtn, 'Entrar a la playa');
+    submitBtn.addEventListener('click', () => trySubmitEntry());
+
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        trySubmitEntry();
+      }
+    });
+
+    entryPanel.append(
+      title,
+      tagline,
+      nameLabel,
+      nameInput,
+      shirtLegend,
+      shirtField,
+      entryErrorEl,
+      submitBtn,
+    );
+    root.append(entryPanel);
+  }
+
+  function trySubmitEntry(): void {
+    if (!nameInput || !entryResolve) return;
+    const raw = nameInput.value.trim();
+    if (raw.length < 1) {
+      if (entryErrorEl) setText(entryErrorEl, 'Escribe un nombre para entrar.');
+      return;
+    }
+    const name = raw.slice(0, NAME_MAX);
+    if (entryErrorEl) setText(entryErrorEl, '');
+    const resolve = entryResolve;
+    entryResolve = null;
+    resolve({ name, look: { ...entryLook } });
+  }
+
+  function renderLeaderRows(list: HTMLUListElement, rows: LeaderRow[], limit: number, selfId: string | null): void {
+    list.replaceChildren();
+    const slice = rows.slice(0, limit);
+    slice.forEach((row, index) => {
+      const li = createEl('li', 'pm-leaders__row');
+      if (selfId && row.id === selfId) li.classList.add('pm-leaders__row--self');
+      const rank = createEl('span');
+      setText(rank, String(index + 1));
+      const chip = createEl('span', 'pm-leaders__chip');
+      chip.style.backgroundColor = row.shirt;
+      const name = createEl('span');
+      setText(name, row.name);
+      const tunas = createEl('span');
+      setText(tunas, String(row.tunas));
+      li.append(rank, chip, name, tunas);
+      list.append(li);
+    });
+  }
+
+  function buildHud(): void {
+    hud = createEl('div', 'pm-hud');
+    hud.hidden = true;
+
+    const topLeft = createEl('div', 'pm-hud__top-left');
+    const boatSign = createEl('div', 'pm-boat-sign pm-wood');
+    const boatTitle = createEl('h2', 'pm-boat-sign__title pm-title');
+    setText(boatTitle, 'Lancha de la playa');
+    const progress = createEl('div', 'pm-progress');
+    boatProgressFill = createEl('div', 'pm-progress__fill');
+    progress.append(boatProgressFill);
+    boatMeta = createEl('p', 'pm-boat-sign__meta');
+    boatSign.append(boatTitle, progress, boatMeta);
+    topLeft.append(boatSign);
+
+    const topRight = createEl('div', 'pm-hud__top-right pm-interactive');
+    const onlinePaper = createEl('div', 'pm-online pm-paper');
+    onlineEl = createEl('span');
+    onlineHint = createEl('p', 'pm-online__hint');
+    onlineHint.hidden = true;
+    onlinePaper.append(onlineEl, onlineHint);
+
+    const leadersPanel = createEl('div', 'pm-leaders pm-paper');
+    const leadersToggle = createEl('button', 'pm-btn pm-leaders-toggle pm-interactive');
+    leadersToggle.type = 'button';
+    setText(leadersToggle, 'Pesca del día');
+    leadersToggle.addEventListener('click', () => {
+      leadersPanel.classList.toggle('pm-leaders--open');
+    });
+
+    const leadersTitle = createEl('h2', 'pm-leaders__title pm-title');
+    setText(leadersTitle, 'Pesca del día');
+    leadersList = createEl('ul', 'pm-leaders__list');
+    leadersPanel.append(leadersToggle, leadersTitle, leadersList);
+    topRight.append(onlinePaper, leadersPanel);
+
+    const bottom = createEl('div', 'pm-hud__bottom pm-interactive');
+    const chatBar = createEl('div', 'pm-chat-bar');
+    chatInput = createEl('input', 'pm-chat-bar__input') as HTMLInputElement;
+    chatInput.type = 'text';
+    chatInput.maxLength = CHAT_MAX;
+    chatInput.placeholder = 'Escribe un mensaje…';
+    const sendBtn = createEl('button', 'pm-btn pm-btn--teal');
+    sendBtn.type = 'button';
+    setText(sendBtn, 'Enviar');
+
+    const sendChat = (): void => {
+      if (!chatInput || !handlers) return;
+      const now = Date.now();
+      if (now - lastChatSent < 1000) return;
+      const text = chatInput.value.trim();
+      if (!text) return;
+      lastChatSent = now;
+      chatInput.value = '';
+      handlers.onChat(text.slice(0, CHAT_MAX));
+    };
+
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+    sendBtn.addEventListener('click', sendChat);
+
+    chatBar.append(chatInput, sendBtn);
+
+    const actions = createEl('div', 'pm-actions');
+    const waveBtn = createEl('button', 'pm-btn');
+    waveBtn.type = 'button';
+    setText(waveBtn, '¡Ola!');
+    waveBtn.addEventListener('click', () => handlers?.onWave());
+
+    const qrBtn = createEl('button', 'pm-btn');
+    qrBtn.type = 'button';
+    setText(qrBtn, 'QR');
+    qrBtn.addEventListener('click', () => openQrDialog());
+
+    const lookBtn = createEl('button', 'pm-btn');
+    lookBtn.type = 'button';
+    setText(lookBtn, 'Ropa');
+    lookBtn.addEventListener('click', () => openLookDialog());
+
+    actions.append(waveBtn, qrBtn, lookBtn);
+    bottom.append(chatBar, actions);
+
+    hud.append(topLeft, topRight, bottom);
+    root.append(hud);
+  }
+
+  function buildTv(): void {
+    tvPanel = createEl('div', 'pm-tv');
+    tvPanel.hidden = true;
+
+    const boatSign = createEl('div', 'pm-tv__boat pm-boat-sign pm-wood');
+    const boatTitle = createEl('h2', 'pm-boat-sign__title pm-title');
+    setText(boatTitle, 'Lancha de la playa');
+    const progress = createEl('div', 'pm-progress');
+    tvBoatProgressFill = createEl('div', 'pm-progress__fill');
+    progress.append(tvBoatProgressFill);
+    tvBoatMeta = createEl('p', 'pm-boat-sign__meta');
+    boatSign.append(boatTitle, progress, tvBoatMeta);
+
+    const leaders = createEl('div', 'pm-tv__leaders pm-leaders pm-paper');
+    const leadersTitle = createEl('h2', 'pm-leaders__title pm-title');
+    setText(leadersTitle, 'Pesca del día');
+    tvLeadersList = createEl('ul', 'pm-leaders__list');
+    leaders.append(leadersTitle, tvLeadersList);
+
+    const side = createEl('div', 'pm-tv__side');
+    const onlinePaper = createEl('div', 'pm-tv__online pm-paper');
+    tvOnlineEl = createEl('span');
+    onlinePaper.append(tvOnlineEl);
+    const qrWrap = createEl('div', 'pm-tv__qr-wrap');
+    const qrImg = createEl('img', '', { alt: 'Código QR para entrar a la playa' });
+    const qrCaption = createEl('p', 'pm-tv__qr-caption pm-title');
+    setText(qrCaption, 'Escanea y entra a la playa');
+    qrWrap.append(qrImg);
+    side.append(onlinePaper, qrWrap, qrCaption);
+
+    void qrDataUrl(opts.url, 512).then((src) => {
+      qrImg.setAttribute('src', src);
+    });
+
+    tvPanel.append(boatSign, leaders, side);
+    root.append(tvPanel);
+  }
+
+  function openQrDialog(): void {
+    if (qrBackdrop) closeQrDialog();
+    qrBackdrop = createEl('div', 'pm-dialog-backdrop pm-interactive');
+    qrBackdrop.setAttribute('role', 'presentation');
+    const dialog = createEl('div', 'pm-dialog pm-paper', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'pm-qr-title',
+    });
+    const title = createEl('h2', 'pm-dialog__title pm-title');
+    title.id = 'pm-qr-title';
+    setText(title, 'Invitar a la playa');
+    const qrBox = createEl('div', 'pm-dialog__qr');
+    const img = createEl('img', '', { alt: 'Código QR' });
+    qrBox.append(img);
+    void qrDataUrl(opts.url, 280).then((src) => img.setAttribute('src', src));
+
+    const actions = createEl('div', 'pm-dialog__actions');
+    const copyBtn = createEl('button', 'pm-btn pm-btn--teal');
+    copyBtn.type = 'button';
+    setText(copyBtn, 'Copiar enlace');
+    copyBtn.addEventListener('click', () => {
+      void navigator.clipboard.writeText(opts.url);
+      pushToast('Enlace copiado');
+    });
+    const closeBtn = createEl('button', 'pm-btn');
+    closeBtn.type = 'button';
+    setText(closeBtn, 'Cerrar');
+    closeBtn.addEventListener('click', () => closeQrDialog());
+    actions.append(copyBtn, closeBtn);
+
+    dialog.append(title, qrBox, actions);
+    qrBackdrop.append(dialog);
+    qrBackdrop.addEventListener('click', (e) => {
+      if (e.target === qrBackdrop) closeQrDialog();
+    });
+    root.append(qrBackdrop);
+    closeBtn.focus();
+  }
+
+  function closeQrDialog(): void {
+    qrBackdrop?.remove();
+    qrBackdrop = null;
+  }
+
+  function openLookDialog(): void {
+    if (lookBackdrop) closeLookDialog();
+    lookBackdrop = createEl('div', 'pm-dialog-backdrop pm-interactive');
+    const dialog = createEl('div', 'pm-dialog pm-paper', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'pm-look-title',
+    });
+    const title = createEl('h2', 'pm-dialog__title pm-title');
+    title.id = 'pm-look-title';
+    setText(title, 'Tu ropa');
+
+    const shirtTitle = createEl('p', 'pm-dialog__section-title');
+    setText(shirtTitle, 'Camiseta');
+    const shirtField = buildColorSwatches('pm-shirt-look', SHIRT_COLORS, lookShirt, (c) => {
+      lookShirt = c;
+      handlers?.onLook({ shirt: lookShirt, shorts: lookShorts });
+    });
+
+    const shortsTitle = createEl('p', 'pm-dialog__section-title');
+    setText(shortsTitle, 'Pantalón');
+    const shortsField = buildColorSwatches('pm-shorts-look', SHORTS_COLORS, lookShorts, (c) => {
+      lookShorts = c;
+      handlers?.onLook({ shirt: lookShirt, shorts: lookShorts });
+    });
+
+    const closeBtn = createEl('button', 'pm-btn');
+    closeBtn.type = 'button';
+    setText(closeBtn, 'Listo');
+    closeBtn.addEventListener('click', () => closeLookDialog());
+
+    dialog.append(title, shirtTitle, shirtField, shortsTitle, shortsField, closeBtn);
+    lookBackdrop.append(dialog);
+    lookBackdrop.addEventListener('click', (e) => {
+      if (e.target === lookBackdrop) closeLookDialog();
+    });
+    root.append(lookBackdrop);
+    closeBtn.focus();
+  }
+
+  function closeLookDialog(): void {
+    lookBackdrop?.remove();
+    lookBackdrop = null;
+  }
+
+  function updateBoatUi(boat: Boat): void {
+    const pct = boat.goal > 0 ? Math.min(100, (boat.count / boat.goal) * 100) : 0;
+    const meta = `${boat.count}/${boat.goal} · ${boat.parties} fiestas`;
+    if (boatProgressFill) boatProgressFill.style.width = `${pct}%`;
+    if (boatMeta) setText(boatMeta, meta);
+    if (tvBoatProgressFill) tvBoatProgressFill.style.width = `${pct}%`;
+    if (tvBoatMeta) setText(tvBoatMeta, meta);
+  }
+
+  function formatOnline(count: number): string {
+    if (count === 1) return '1 persona en la playa';
+    return `${count} personas en la playa`;
+  }
+
+  function updateOnlineUi(count: number): void {
+    const text = formatOnline(count);
+    if (onlineEl) setText(onlineEl, text);
+    if (tvOnlineEl) setText(tvOnlineEl, text);
+    if (onlineHint) {
+      if (count === 1 && !opts.tv) {
+        onlineHint.hidden = false;
+        setText(onlineHint, 'Eres el primero en llegar, invita a alguien con el QR');
+      } else {
+        onlineHint.hidden = true;
+      }
+    }
+  }
+
+  mountBase();
+  buildEntry();
+  buildHud();
+  if (opts.tv) buildTv();
+
+  const ui: UI = {
+    askEntry(defaults) {
+      entryLook = { ...defaults.look };
+      lookShirt = defaults.look.shirt;
+      lookShorts = defaults.look.shorts;
+
+      if (opts.tv) {
+        return Promise.resolve({
+          name: defaults.name.slice(0, NAME_MAX) || 'Visitante',
+          look: { ...defaults.look },
+        });
+      }
+
+      if (nameInput) {
+        nameInput.value = defaults.name.slice(0, NAME_MAX);
+        const shirtRadio = entryPanel?.querySelector<HTMLInputElement>(
+          `input[name="pm-shirt-entry"][value="${CSS.escape(entryLook.shirt)}"]`,
+        );
+        if (shirtRadio) shirtRadio.checked = true;
+      }
+
+      return new Promise<{ name: string; look: Look }>((resolve) => {
+        entryResolve = resolve;
+      });
+    },
+
+    setEntering(busy, error) {
+      if (!submitBtn || !nameInput || !entryPanel) return;
+      submitBtn.disabled = busy;
+      nameInput.disabled = busy;
+      for (const input of entryPanel.querySelectorAll('input')) {
+        (input as HTMLInputElement).disabled = busy;
+      }
+      setText(submitBtn, busy ? 'Entrando…' : 'Entrar a la playa');
+      if (entryErrorEl) setText(entryErrorEl, error ?? '');
+    },
+
+    showGame(h: UIHandlers) {
+      handlers = h;
+      entryPanel?.remove();
+      entryPanel = null;
+
+      if (opts.tv && tvPanel) {
+        tvPanel.hidden = false;
+        hud?.remove();
+        hud = null;
+      } else if (hud) {
+        hud.hidden = false;
+      }
+    },
+
+    setOnline(count) {
+      updateOnlineUi(count);
+    },
+
+    setBoat(boat) {
+      updateBoatUi(boat);
+    },
+
+    setLeaders(rows, selfId) {
+      leadersSelfId = selfId;
+      if (leadersList) renderLeaderRows(leadersList, rows, 5, selfId);
+      if (tvLeadersList) renderLeaderRows(tvLeadersList, rows, 10, selfId);
+    },
+
+    setConnection(state) {
+      if (state === 'ok') {
+        connectionBar.hidden = true;
+        return;
+      }
+      connectionBar.hidden = false;
+      setText(
+        connectionBar,
+        state === 'error'
+          ? 'No pudimos conectar con la playa, reintentando…'
+          : 'Conectando con la playa…',
+      );
+    },
+
+    toast: pushToast,
+
+    partyBanner() {
+      setText(partyEl, '¡Fiesta del puerto! Entre todos llenaron la lancha');
+      partyEl.hidden = false;
+      if (partyTimer) clearTimeout(partyTimer);
+      partyTimer = setTimeout(() => {
+        partyEl.hidden = true;
+        partyTimer = null;
+      }, 6000);
+    },
+
+    label(id, name, pos, self) {
+      let entry = labelCache.get(id);
+      if (!entry) {
+        const rootLabel = createEl('div', 'pm-label');
+        const nameEl = createEl('span', 'pm-label__name');
+        const bubbleEl = createEl('div', 'pm-label__bubble');
+        bubbleEl.hidden = true;
+        rootLabel.append(bubbleEl, nameEl);
+        labelsLayer.append(rootLabel);
+        entry = { root: rootLabel, nameEl, bubbleEl, bubbleTimer: null };
+        labelCache.set(id, entry);
+      }
+      if (self) entry.root.classList.add('pm-label--self');
+      else entry.root.classList.remove('pm-label--self');
+
+      if (!pos.visible) {
+        entry.root.style.visibility = 'hidden';
+        return;
+      }
+      entry.root.style.visibility = 'visible';
+      setText(entry.nameEl, name);
+      const x = Math.round(pos.x);
+      const y = Math.round(pos.y);
+      entry.root.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+    },
+
+    bubble(id, text) {
+      let entry = labelCache.get(id);
+      if (!entry) return;
+      setText(entry.bubbleEl, text.slice(0, CHAT_MAX));
+      entry.bubbleEl.hidden = false;
+      if (entry.bubbleTimer) clearTimeout(entry.bubbleTimer);
+      entry.bubbleTimer = setTimeout(() => {
+        entry.bubbleEl.hidden = true;
+        entry.bubbleTimer = null;
+      }, 5000);
+    },
+
+    removeLabel(id) {
+      const entry = labelCache.get(id);
+      if (!entry) return;
+      if (entry.bubbleTimer) clearTimeout(entry.bubbleTimer);
+      entry.root.remove();
+      labelCache.delete(id);
+    },
+  };
+
+  return ui;
+}
