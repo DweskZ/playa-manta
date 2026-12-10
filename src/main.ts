@@ -6,6 +6,7 @@ import { createHost, HOST_ID, HOST_NAME } from './host';
 import { createUI } from './ui';
 import { createWorld } from './world';
 import * as net from './net';
+import * as sound from './sound';
 
 const CHAT_INTERVAL = 1000;
 const tv = new URLSearchParams(location.search).has('tv');
@@ -105,6 +106,7 @@ function showTuna(data: Tuna) {
   world.scene.add(model.object);
   world.splash(data.x, data.z);
   tuna = { data, model, until: performance.now() + left };
+  sound.play('tuna');
 }
 
 async function goFish(target: Tuna) {
@@ -120,6 +122,7 @@ async function goFish(target: Tuna) {
     await net.savePosition(me.avatar.position());
     const result = await net.catchTuna(target.id);
     if (result.ok) {
+      sound.play('catch');
       ui.toast('¡Pescaste un atún! Cámbialo por ropa en la tienda');
       void refreshWardrobe();
     }
@@ -198,6 +201,7 @@ function applyBoat(next: Boat) {
   ui.setBoat(next);
   if (party) {
     world.party();
+    sound.play('party');
     ui.partyBanner();
     host.party();
     for (const a of actors.values()) a.avatar.play('celebrate');
@@ -278,7 +282,10 @@ function connect(me: Player | null) {
     onCapi: (e) => {
       if (typeof e.text !== 'string') return;
       capiHeard = true;
-      host.speak(e.text.slice(0, 160));
+      const words = e.text.slice(0, 160);
+      host.speak(words);
+      const at = world.project(host.position.x, 2.95, host.position.z);
+      if (at.x < 100 || at.x > innerWidth - 100 || at.y < (innerWidth < 600 ? 270 : 150) || at.y > innerHeight - 110) ui.toast(`Capi: ${words}`);
       if (e.action === 'ola') bigWave(host.position, 'Capi');
       else if (e.action === 'wave' || e.action === 'celebrate') host.avatar.play(e.action);
     },
@@ -303,6 +310,7 @@ async function loadSharedState() {
 }
 
 function say(id: string, text: string) {
+  sound.play('chat');
   ui.bubble(id, text);
   actors.get(id)?.avatar.talk(Math.min(0.8 + text.length * 0.05, 4));
   if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
@@ -314,6 +322,7 @@ function bigWave(from: Point, name: string) {
   const now = performance.now();
   if (now < waveUntil) return;
   waveUntil = now + 3500;
+  sound.play('wave');
   ui.toast(`¡${name} empezó una ola!`);
   for (const avatar of [...actors.values()].map((a) => a.avatar).concat(host.avatar)) {
     const p = avatar.position();
@@ -327,7 +336,12 @@ function bigWave(from: Point, name: string) {
 let capiHeard = false;
 async function askCapi(body: Parameters<typeof net.askCapi>[0], fallback: () => void) {
   capiHeard = false;
-  const ok = await net.askCapi(body);
+  let ok = await net.askCapi(body);
+  if (!ok && !capiHeard && body.kind === 'chat') {
+    // Two questions in a row hit the per-person limit, so the second one waits its turn.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    ok = await net.askCapi(body);
+  }
   if (!ok && !capiHeard) fallback();
 }
 
@@ -341,7 +355,9 @@ const handlers = {
     say(self.id, clean);
     const me = actors.get(self.id)!.avatar.position();
     const near = Math.hypot(me.x - host.position.x, me.z - host.position.z) < 4.5;
-    if (near || /\b(capi|ayuda)\b/i.test(clean)) void askCapi({ kind: 'chat', message: clean }, host.tip);
+    if (!near && !/\b(capi|ayuda)\b/i.test(clean)) return;
+    host.think();
+    void askCapi({ kind: 'chat', message: clean }, host.tip);
   },
   onWave() {
     const me = self && actors.get(self.id);
@@ -361,6 +377,7 @@ const handlers = {
     const look = net.lookOf(self);
     handlers.onLook(entry.slot === 'top' ? { ...look, top: item as Look['top'] } : { ...look, hat: item as Look['hat'] });
     actors.get(self.id)?.avatar.play('celebrate');
+    sound.play('buy');
     ui.toast(`¡Estrenas ${entry.name}!`);
   },
   onLook(look: Look) {
@@ -446,6 +463,7 @@ async function start() {
   let defaults = { name: localStorage.getItem('playa:name') ?? '', look: savedLook() };
   for (;;) {
     const entry = await ui.askEntry(defaults);
+    sound.unlock();
     defaults = entry;
     ui.setEntering(true);
     try {

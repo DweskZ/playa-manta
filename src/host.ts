@@ -39,6 +39,11 @@ export function createHost(scene: THREE.Scene, bubble: (id: string, text: string
     greet(name: string) {
       if (queue.length < 4) queue.push(`¡Hola, ${name}! Te doy la bienvenida a Playa Manta`);
     },
+    /** Shown while the AI writes its answer. */
+    think() {
+      bubble(HOST_ID, '…');
+      quietUntil = performance.now() / 1000 + 12;
+    },
     /** Something the AI said, shown right away. */
     speak(text: string) {
       queue.length = 0;
@@ -48,6 +53,7 @@ export function createHost(scene: THREE.Scene, bubble: (id: string, text: string
     /** Scripted answer for when the AI is not available. */
     tip() {
       queue.unshift(TIPS[tip++ % TIPS.length]!);
+      quietUntil = 1;
     },
     party() {
       queue.unshift('¡Llenamos la lancha! ¡Que empiece la fiesta!');

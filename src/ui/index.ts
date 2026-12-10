@@ -14,6 +14,9 @@ import {
   type UIHandlers,
   type Wardrobe,
 } from '../contracts';
+import { isMuted, setMuted } from '../sound';
+
+const VOTE_URL = 'https://supabase.com/builderday/city/manta/p/playa-manta';
 import { drawFishIcon, drawShopItem } from './shop-art';
 
 export type { UI } from '../contracts';
@@ -275,7 +278,18 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     progress.append(boatProgressFill);
     boatMeta = createEl('p', 'pm-boat-sign__meta');
     boatSign.append(boatTitle, progress, boatMeta);
-    topLeft.append(boatSign);
+    const soundBtn = createEl('button', 'pm-btn pm-sound');
+    soundBtn.type = 'button';
+    const showSound = (): void => {
+      setText(soundBtn, isMuted() ? 'Sonido: no' : 'Sonido: sí');
+      soundBtn.setAttribute('aria-pressed', String(!isMuted()));
+    };
+    showSound();
+    soundBtn.addEventListener('click', () => {
+      setMuted(!isMuted());
+      showSound();
+    });
+    topLeft.append(boatSign, soundBtn);
 
     const topRight = createEl('div', 'pm-hud__top-right pm-interactive');
     const onlinePaper = createEl('div', 'pm-online pm-paper');
@@ -345,7 +359,13 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     updateShopBtnLabel();
     shopBtn.addEventListener('click', () => openShopDialog());
 
-    actions.append(waveBtn, qrBtn, shopBtn);
+    const voteLink = createEl('a', 'pm-btn pm-vote');
+    voteLink.href = VOTE_URL;
+    voteLink.target = '_blank';
+    voteLink.rel = 'noopener';
+    setText(voteLink, 'Votar');
+
+    actions.append(waveBtn, qrBtn, shopBtn, voteLink);
     bottom.append(chatBar, actions);
 
     hud.append(topLeft, topRight, bottom);
@@ -777,13 +797,13 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     bubble(id, text) {
       let entry = labelCache.get(id);
       if (!entry) return;
-      setText(entry.bubbleEl, text.slice(0, CHAT_MAX));
+      setText(entry.bubbleEl, text);
       entry.bubbleEl.hidden = false;
       if (entry.bubbleTimer) clearTimeout(entry.bubbleTimer);
       entry.bubbleTimer = setTimeout(() => {
         entry.bubbleEl.hidden = true;
         entry.bubbleTimer = null;
-      }, 5000);
+      }, Math.max(5000, text.length * 75));
     },
 
     removeLabel(id) {

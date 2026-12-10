@@ -1229,3 +1229,35 @@ body {
     bottom: calc(env(safe-area-inset-bottom) + 122px);
   }
 }
+
+.pm-sound {
+  margin-top: 8px;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+
+#ui .pm-vote {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #10251b;
+  text-decoration: none;
+  background: #3ecf8e;
+}
+
+.pm-label__bubble {
+  overflow-wrap: anywhere;
+}
+
+.about__end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.about__cta--vote {
+  color: #10251b;
+  background: #3ecf8e;
+}
