@@ -1,6 +1,8 @@
 import { SAND, SHIRT_COLORS, SHORTS_COLORS } from './contracts';
 import type { Avatar, Boat, Look, Player, Point, Tuna, TunaModel } from './contracts';
 import { createAvatar, createTuna } from './avatar';
+import { createBoard, freeTile, tileKey } from './board';
+import { createHost, HOST_ID, HOST_NAME } from './host';
 import { createUI } from './ui';
 import { createWorld } from './world';
 import * as net from './net';
@@ -12,7 +14,11 @@ const worldEl = document.querySelector<HTMLElement>('#world')!;
 const ui = createUI(document.querySelector<HTMLElement>('#ui')!, { tv, url: location.origin });
 const world = createWorld(worldEl);
 
-type Actor = { name: string; look: Look; avatar: Avatar };
+const board = createBoard(world.scene);
+const host = createHost(world.scene, ui.bubble);
+
+/** `goal` is the tile the player occupies or is walking to. */
+type Actor = { name: string; look: Look; avatar: Avatar; goal: Point };
 const actors = new Map<string, Actor>();
 let self: Player | null = null;
 let room: net.Room | null = null;
@@ -20,6 +26,13 @@ let boat: Boat | null = null;
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
 const onSand = (p: Point): Point => ({ x: clamp(p.x, SAND.minX, SAND.maxX), z: clamp(p.z, SAND.minZ, SAND.maxZ) });
+
+/** Tiles in use by everyone except the given player. */
+function takenTiles(exceptId: string): Set<string> {
+  const taken = new Set([tileKey(host.position)]);
+  for (const [id, a] of actors) if (id !== exceptId) taken.add(tileKey(a.goal));
+  return taken;
+}
 const spawnPoint = (): Point => ({ x: -6 + Math.random() * 10, z: -2 + Math.random() * 9 });
 const isPoint = (p: Point) => Number.isFinite(p.x) && Number.isFinite(p.z);
 
@@ -27,7 +40,7 @@ function addActor(id: string, name: string, look: Look, at: Point): Actor {
   const avatar = createAvatar(look);
   avatar.place(at);
   world.scene.add(avatar.object);
-  const actor = { name, look, avatar };
+  const actor: Actor = { name, look, avatar, goal: at };
   actors.set(id, actor);
   return actor;
 }
@@ -110,8 +123,14 @@ function announceMove(p: Point) {
 function walkSelf(p: Point): Promise<boolean> {
   const me = self && actors.get(self.id);
   if (!me) return Promise.resolve(false);
-  announceMove(p);
-  return me.avatar.walkTo(p);
+  const goal = freeTile(p, takenTiles(self!.id));
+  me.goal = goal;
+  board.mark(goal);
+  announceMove(goal);
+  return me.avatar.walkTo(goal).then((arrived) => {
+    if (arrived) board.mark(null);
+    return arrived;
+  });
 }
 
 worldEl.addEventListener('click', (e) => {
@@ -133,6 +152,7 @@ function applyBoat(next: Boat) {
   if (party) {
     world.party();
     ui.partyBanner();
+    host.party();
     for (const a of actors.values()) a.avatar.play('celebrate');
   }
 }
@@ -147,6 +167,8 @@ async function refreshLeaders() {
 }
 
 // --- Room ---------------------------------------------------------------------
+/** Only newcomers get a greeting, not everyone who was already here. */
+let crowdKnown = false;
 async function syncPresence(players: Map<string, { id: string; name: string } & Look>) {
   ui.setOnline(players.size);
   for (const id of [...actors.keys()]) if (id !== self?.id && !players.has(id)) removeActor(id);
@@ -158,12 +180,18 @@ async function syncPresence(players: Map<string, { id: string; name: string } & 
     known.name = p.name;
     setLook(known, p);
   }
-  if (missing.length === 0) return;
+  if (missing.length === 0) {
+    crowdKnown = true;
+    return;
+  }
   const saved = await net.loadPositions(missing);
   for (const id of missing) {
     const p = players.get(id)!;
-    if (!actors.has(id)) addActor(id, p.name, { shirt: p.shirt, shorts: p.shorts }, saved.get(id) ?? spawnPoint());
+    if (actors.has(id)) continue;
+    addActor(id, p.name, { shirt: p.shirt, shorts: p.shorts }, saved.get(id) ?? spawnPoint());
+    if (crowdKnown) host.greet(p.name);
   }
+  crowdKnown = true;
 }
 
 function setLook(actor: Actor, look: Look) {
@@ -176,7 +204,13 @@ function connect(me: Player | null) {
   ui.setConnection('connecting');
   room = net.joinRoom(me, {
     onMove: (e) => {
-      if (e.id !== self?.id && isPoint(e)) void actors.get(e.id)?.avatar.walkTo(onSand(e));
+      const actor = actors.get(e.id);
+      if (!actor || e.id === self?.id || !isPoint(e)) return;
+      actor.goal = onSand(e);
+      void actor.avatar.walkTo(actor.goal);
+      // Two people can pick the same tile at once: the lower id keeps it, the other steps aside.
+      const me = self && actors.get(self.id);
+      if (self && me && e.id < self.id && tileKey(me.goal) === tileKey(actor.goal)) void walkSelf(me.goal);
     },
     onChat: (e) => {
       if (!actors.has(e.id) || typeof e.text !== 'string') return;
@@ -206,6 +240,7 @@ async function loadSharedState() {
 
 function say(id: string, text: string) {
   ui.bubble(id, text);
+  host.hear(text);
   if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
 }
 
@@ -248,6 +283,7 @@ function frame(now: number) {
   previous = now;
   const t = now / 1000;
   for (const a of actors.values()) a.avatar.update(dt, t);
+  host.update(dt, t);
   if (tuna) {
     tuna.model.update(dt, t);
     if (now > tuna.until) clearTuna();
@@ -259,6 +295,7 @@ function frame(now: number) {
     const p = a.avatar.position();
     ui.label(id, a.name, world.project(p.x, 2.3, p.z), id === self?.id);
   }
+  ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.3, host.position.z), false);
   requestAnimationFrame(frame);
 }
 world.follow(null);
@@ -289,7 +326,7 @@ async function start() {
     try {
       const id = await net.signIn();
       await net.saveProfile(id, entry.name, entry.look);
-      const at = (await net.loadPositions([id])).get(id) ?? spawnPoint();
+      const at = freeTile((await net.loadPositions([id])).get(id) ?? spawnPoint(), takenTiles(id));
       self = { id, name: entry.name, ...entry.look, ...at };
       localStorage.setItem('playa:name', entry.name);
       localStorage.setItem('playa:look', JSON.stringify(entry.look));
@@ -297,6 +334,7 @@ async function start() {
       await net.savePosition(at);
       ui.showGame(handlers);
       connect(self);
+      host.greet(entry.name);
       return;
     } catch (error) {
       console.warn('Entry failed', error);
