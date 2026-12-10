@@ -18,11 +18,16 @@ const TIPS = [
  * Capi's body runs on every device, so it never counts as a person on the beach.
  * Its voice comes from the AI Edge Function; the scripted lines cover silences and outages.
  */
-export function createHost(scene: THREE.Scene, say: (id: string, text: string) => void) {
-  const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557', top: 'hoodie', hat: 'cap' });
+export function createHost(scene: THREE.Scene, bubble: (id: string, text: string) => void) {
+  const avatar = createAvatar({ shirt: '#ffd166', shorts: '#1d3557', top: 'hoodie', hat: 'cap' }, 'capi');
   avatar.place(HOST_TILE);
   avatar.object.rotation.y = Math.PI / 4;
   scene.add(avatar.object);
+
+  const say = (id: string, text: string) => {
+    bubble(id, text);
+    avatar.talk(Math.min(0.8 + text.length * 0.05, 5));
+  };
 
   const queue: string[] = [];
   let quietUntil = 0;

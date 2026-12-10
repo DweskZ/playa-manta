@@ -108,6 +108,8 @@ export interface Avatar {
   position(): Point;
   setLook(look: Look): void;
   play(pose: Pose): void;
+  /** Moves the mouth for a while, when a chat message appears. */
+  talk(seconds: number): void;
   update(dt: number, t: number): void;
   dispose(): void;
 }

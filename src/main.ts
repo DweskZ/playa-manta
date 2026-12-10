@@ -37,7 +37,7 @@ const spawnPoint = (): Point => ({ x: -6 + Math.random() * 10, z: -2 + Math.rand
 const isPoint = (p: Point) => Number.isFinite(p.x) && Number.isFinite(p.z);
 
 function addActor(id: string, name: string, look: Look, at: Point): Actor {
-  const avatar = createAvatar(look);
+  const avatar = createAvatar(look, id);
   avatar.place(at);
   world.scene.add(avatar.object);
   const actor: Actor = { name, look, avatar, goal: at };
@@ -276,6 +276,7 @@ async function loadSharedState() {
 
 function say(id: string, text: string) {
   ui.bubble(id, text);
+  actors.get(id)?.avatar.talk(Math.min(0.8 + text.length * 0.05, 4));
   if (/\bhola\b/i.test(text)) actors.get(id)?.avatar.play('wave');
 }
 
@@ -382,9 +383,9 @@ function frame(now: number) {
   world.render(dt, t);
   for (const [id, a] of actors) {
     const p = a.avatar.position();
-    ui.label(id, a.name, world.project(p.x, 2.6, p.z), id === self?.id);
+    ui.label(id, a.name, world.project(p.x, 2.95, p.z), id === self?.id);
   }
-  ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.6, host.position.z), false);
+  ui.label(HOST_ID, HOST_NAME, world.project(host.position.x, 2.95, host.position.z), false);
   requestAnimationFrame(frame);
 }
 world.follow(null);
