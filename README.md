@@ -1,5 +1,9 @@
 # 🐟 Playa Manta
 
+![Portada de Playa Manta con la playa en pixel art](public/og.png)
+
+**[Jugar](https://playa-manta.vercel.app)** · **[Votar en Builder Day](https://supabase.com/builderday/city/manta/p/playa-manta)**
+
 **Una playa multijugador en vivo en Manta, Ecuador, la capital mundial del atún.** Entras con un toque desde el celular, caminas por la arena, conversas y pescas. Entre todos llenan la lancha para desatar la fiesta del puerto.
 
 **Juega ahora: https://playa-manta.vercel.app** · Modo proyector con QR: https://playa-manta.vercel.app/?tv
