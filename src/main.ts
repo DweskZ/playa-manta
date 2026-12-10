@@ -365,6 +365,8 @@ const handlers = {
     say(self.id, clean);
     const me = actors.get(self.id)!.avatar.position();
     const near = Math.hypot(me.x - host.position.x, me.z - host.position.z) < 4.5;
+    // Reactions are not questions, so they never reach the AI.
+    if (!/\p{L}/u.test(clean)) return;
     if (!near && !/\b(capi|ayuda)\b/i.test(clean)) return;
     host.think();
     void askCapi({ kind: 'chat', message: clean }, host.tip);
