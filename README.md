@@ -17,6 +17,7 @@
 5. Gasta tus atunes en la **Tienda Supabase**: camisetas, hoodie y gorras para tu personaje.
 6. Toca «¡Ola!» y toda la playa levanta los brazos, uno tras otro.
 7. Reacciona con un toque: tu personaje ríe, se enamora, se sorprende, llora o baila.
+8. Toca a otra persona y rétala a **piedra, papel o tijera**. Toda la playa ve quién gana.
 
 **Capi** es un personaje con IA. Da la bienvenida, conoce el marcador y responde si lo nombras en el chat o le hablas de cerca. También puede empezar una ola: pídesela. Si la IA no está disponible, usa frases preparadas.
 
@@ -40,6 +41,7 @@ No hay servidor propio: el navegador habla directo con Supabase.
 - El navegador no puede escribir atunes, lancha ni puntajes. Además de RLS hay **permisos por columna**.
 - `buy_item()` descuenta y entrega la prenda en una sola operación: con un atún no se pueden hacer dos compras a la vez.
 - `capi_allow()` limita las preguntas por persona, por minuto y por día.
+- `duel_start()` y `duel_answer()` guardan la jugada en una tabla que nadie puede leer. Cuando ambos eligieron, la base compara y anuncia el resultado con **Broadcast desde Postgres** (`realtime.send`).
 - `catch_tuna()` comprueba en la base que el atún siga libre y que el jugador esté cerca.
 - `supabase/tests/security.sql` prueba los permisos y termina en `ROLLBACK`.
 - `scripts/smoke.mjs` conecta a dos jugadores reales y comprueba el recorrido completo.

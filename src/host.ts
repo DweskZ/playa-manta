@@ -23,6 +23,7 @@ const TIPS = [
   'Invita a alguien con el botón QR',
   'Con tus atunes puedes comprar ropa de Supabase en la tienda',
   'Escribe «baila» en el chat y tu personaje bailará',
+  'Toca a alguien y rétalo a piedra, papel o tijera. A mí también',
   'Manta es la capital mundial del atún',
 ];
 
@@ -63,6 +64,10 @@ export function createHost(
     },
     greet(name: string) {
       if (queue.length < 4) queue.push(`¡Hola, ${name}! Te doy la bienvenida a Playa Manta`);
+    },
+    /** Stays in place for a moment, for example during a game. */
+    hold(seconds: number) {
+      busyUntil = performance.now() / 1000 + seconds;
     },
     /** Shown while the AI writes its answer. */
     think() {

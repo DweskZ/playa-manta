@@ -1073,7 +1073,7 @@ body {
   max-width: 1080px;
   min-height: 100svh;
   margin: 0 auto;
-  padding: 430px 0 32px;
+  padding: 520px 0 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1278,4 +1278,62 @@ body {
   .pm-toasts {
     bottom: calc(env(safe-area-inset-bottom) + 174px);
   }
+}
+
+.pm-hair {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.pm-hair .pm-btn {
+  padding: 8px 2px;
+  background: #fff;
+}
+
+.pm-hair .pm-btn[aria-pressed='true'] {
+  background: var(--pm-yellow);
+}
+
+.pm-duel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(340px, calc(100% - 24px));
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  transform: translate(-50%, -30%);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.pm-duel[hidden] {
+  display: none;
+}
+
+.pm-duel__title {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.pm-duel__hands {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pm-duel__hands .pm-btn {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+}
+
+.pm-duel__icon {
+  font-size: 30px;
+  line-height: 1.1;
 }

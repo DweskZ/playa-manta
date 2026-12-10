@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Look } from '../contracts';
+import { HAIRS, type Hair, type Look } from '../contracts';
 import { makeToon } from './shared';
 import { BLACK_CLOTH, capTexture, clothColor, type Face, faceTexture, shirtTexture, strawTexture } from './textures';
 
@@ -12,7 +12,7 @@ const SKINS = [
   { skin: '#b87443', blush: '#c25b46' },
   { skin: '#84502f', blush: '#a1483a' },
 ];
-const HAIRS = ['#3a2218', '#17131a', '#7a4423', '#b5742f'];
+const HAIR_COLORS = ['#3a2218', '#17131a', '#7a4423', '#b5742f'];
 
 // --- Geometry, shared by every avatar -----------------------------------------
 const ball = (r: number, scale: V3 = [1, 1, 1], at: V3 = [0, 0, 0]): THREE.BufferGeometry =>
@@ -56,11 +56,26 @@ function locks(): THREE.BufferGeometry[] {
   return out;
 }
 const hairCap = () => ball(0.425, [1, 0.98, 1], [0, 0.39, -0.07]);
-const HAIR = [
-  merge([hairCap(), ...locks()]),
-  merge([hairCap(), ...locks(), ball(0.3, [1.15, 1.35, 0.62], [0, 0.12, -0.24])]),
-  merge([hairCap(), ...locks(), ball(0.17, [1, 1, 1], [0, 0.3, -0.52])]),
-];
+/** Long strands that fall in front of the shoulders, visible under any hat. */
+const strands = () =>
+  [-1, 1].flatMap((side) => [
+    ball(0.115, [0.85, 2.3, 0.9], [side * 0.37, 0.12, 0.1]),
+    ball(0.1, [0.8, 1.9, 0.8], [side * 0.36, -0.1, 0.17]),
+  ]);
+const curls = () => {
+  const out: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 22; i++) {
+    const a = THREE.MathUtils.degToRad(50 + (i % 11) * 26);
+    out.push(ball(0.135, [1, 1, 1], [Math.sin(a) * 0.45, i < 11 ? 0.36 : 0.16, Math.cos(a) * 0.43 - 0.05]));
+  }
+  return out;
+};
+const HAIR: Record<Hair, THREE.BufferGeometry> = {
+  corto: merge([hairCap(), ...locks()]),
+  largo: merge([hairCap(), ...locks(), ...strands(), ball(0.34, [1.15, 1.6, 0.6], [0, 0.04, -0.24])]),
+  monos: merge([hairCap(), ...locks(), ball(0.18, [1, 1, 1], [-0.5, 0.2, -0.08]), ball(0.18, [1, 1, 1], [0.5, 0.2, -0.08])]),
+  rizado: merge([hairCap(), ...curls()]),
+};
 
 const brim = lathe([[0.69, 0.075], [0.6, 0.015], [0.5, -0.01], [0.43, 0], [0.42, 0.1], [0.4, 0.2], [0.34, 0.29], [0.22, 0.32], [0.1, 0.27], [0, 0.25]], 40);
 const ribbon = new THREE.CylinderGeometry(0.425, 0.442, 0.1, 40, 1, true).translate(0, 0.06, 0);
@@ -132,7 +147,7 @@ export function buildBody(look: Look, seed: string): Body {
   const h = hash(seed);
   const { skin, blush } = SKINS[h % SKINS.length]!;
   const skinMaterial = solid(skin);
-  const hairMaterial = solid(HAIRS[(h >>> 4) % HAIRS.length]!);
+  const hairMaterial = solid(HAIR_COLORS[(h >>> 4) % HAIR_COLORS.length]!);
   const faces = (face: Face) => material(`face:${skin}:${face}`, () => makeToon('#ffffff', faceTexture(skin, blush, face)));
 
   const group = (parent: THREE.Object3D, at: V3 = [0, 0, 0]) => {
@@ -162,7 +177,7 @@ export function buildBody(look: Look, seed: string): Body {
   const faceMesh = mesh(head, headBall, faces('idle'), true);
   faceMesh.position.y = 0.36;
   mesh(head, skinHead, skinMaterial);
-  mesh(head, HAIR[(h >>> 8) % HAIR.length]!, hairMaterial);
+  const hairMesh = mesh(head, HAIR.corto, hairMaterial);
 
   const straw = group(head, [0, 0.57, -0.03]);
   straw.rotation.x = -0.17;
@@ -228,6 +243,7 @@ export function buildBody(look: Look, seed: string): Body {
       const cloth = solid(clothColor(next));
       const map = shirtTexture(next);
       torsoMesh.material = material(`torso:${map.uuid}`, () => makeToon('#ffffff', map));
+      hairMesh.geometry = HAIR[next.hair ?? HAIRS[(h >>> 8) % HAIRS.length]!];
       const hoodie = next.top === 'hoodie';
       hoodMesh.visible = hoodie;
       for (const side of [left, right]) {

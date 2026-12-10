@@ -12,7 +12,7 @@ const db = createClient(url ?? 'http://localhost', key ?? 'missing', {
 export type CatchResult = { ok: boolean; reason?: string; party?: boolean };
 type Present = { id: string; name: string } & Look;
 
-export const lookOf = (l: Look): Look => ({ shirt: l.shirt, shorts: l.shorts, top: l.top, hat: l.hat });
+export const lookOf = (l: Look): Look => ({ shirt: l.shirt, shorts: l.shorts, top: l.top, hat: l.hat, ...(l.hair ? { hair: l.hair } : {}) });
 
 export interface Handlers {
   onMove(e: Events['move']): void;
@@ -20,6 +20,8 @@ export interface Handlers {
   onWave(e: Events['ola']): void;
   onLook(e: Events['look']): void;
   onCapi(e: Events['capi']): void;
+  onChallenge(e: Events['reto']): void;
+  onDuel(e: Events['duelo']): void;
   onPresence(players: Map<string, Present>): void;
   onTuna(tuna: Tuna): void;
   onBoat(boat: Boat): void;
@@ -105,6 +107,17 @@ export async function catchTuna(id: string): Promise<CatchResult> {
   return error ? { ok: false, reason: 'error' } : (data as CatchResult);
 }
 
+export async function startDuel(opponent: string, hand: string): Promise<boolean> {
+  const { data, error } = await db.rpc('duel_start', { p_opponent: opponent, p_choice: hand });
+  return !error && data === true;
+}
+
+/** `no` declines the challenge. */
+export async function answerDuel(duel: string, hand: string): Promise<boolean> {
+  const { data, error } = await db.rpc('duel_answer', { p_duel: duel, p_choice: hand });
+  return !error && data === true;
+}
+
 /** Asks the AI guide. The answer arrives to everyone through Broadcast. */
 export async function askCapi(body: { kind: 'arrival' } | { kind: 'chat'; message: string }): Promise<boolean> {
   const { error } = await db.functions.invoke('capi', { body });
@@ -131,6 +144,8 @@ export function joinRoom(me: Player | null, on: Handlers): Room {
     .on('broadcast', { event: 'ola' }, ({ payload }) => on.onWave(payload as Events['ola']))
     .on('broadcast', { event: 'look' }, ({ payload }) => on.onLook(payload as Events['look']))
     .on('broadcast', { event: 'capi' }, ({ payload }) => on.onCapi(payload as Events['capi']))
+    .on('broadcast', { event: 'reto' }, ({ payload }) => on.onChallenge(payload as Events['reto']))
+    .on('broadcast', { event: 'duelo' }, ({ payload }) => on.onDuel(payload as Events['duelo']))
     .on('presence', { event: 'sync' }, () => {
       const players = new Map<string, Present>();
       for (const [id, metas] of Object.entries(channel.presenceState<Present>())) {

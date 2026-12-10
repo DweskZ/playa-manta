@@ -18,6 +18,8 @@ export const SHORTS_COLORS = ['#1d3557', '#264653', '#6d4c41', '#2b9348', '#9d02
 
 export const TOPS = ['plain', 'tee', 'tee_light', 'hoodie'] as const;
 export const HATS = ['toquilla', 'cap', 'cap_gold'] as const;
+export const HAIRS = ['corto', 'largo', 'monos', 'rizado'] as const;
+export type Hair = (typeof HAIRS)[number];
 export type Top = (typeof TOPS)[number];
 export type Hat = (typeof HATS)[number];
 export type ItemId = Exclude<Top, 'plain'> | Exclude<Hat, 'toquilla'>;
@@ -37,6 +39,8 @@ export interface Look {
   shorts: string;
   top: Top;
   hat: Hat;
+  /** Missing for players who never chose one; the avatar then picks it from the id. */
+  hair?: Hair;
 }
 
 /** What the player owns. `tunas` is the spendable balance. */
@@ -160,6 +164,10 @@ export interface Events {
   chat: { id: string; text: string };
   ola: { id: string };
   look: { id: string } & Look;
+  /** Sent by the database when somebody is challenged to rock, paper, scissors. */
+  reto: { duel: string; from: string; to: string };
+  /** Sent by the database once both hands are in. Hands are null when the challenge was declined. */
+  duelo: { from: string; to: string; winner: string | null; a: string | null; b: string | null };
   /** Sent by the Edge Function: the AI guide talks to the whole beach. */
   capi: { text: string; action: 'none' | 'wave' | 'celebrate' | 'ola' };
 }

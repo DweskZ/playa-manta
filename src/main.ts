@@ -1,7 +1,8 @@
-import { HATS, SAND, SHIRT_COLORS, SHOP, SHORTS_COLORS, TOPS } from './contracts';
+import { HAIRS, HATS, SAND, SHIRT_COLORS, SHOP, SHORTS_COLORS, TOPS } from './contracts';
 import type { Avatar, Boat, ItemId, Look, Player, Point, Tuna, TunaModel, Wardrobe } from './contracts';
 import { createAvatar, createTuna } from './avatar';
 import { createBoard, freeTile, tileKey } from './board';
+import { createDuelPanel, HANDS, type Hand, isHand, randomHand } from './duel';
 import { createHost, HOST_ID, HOST_NAME } from './host';
 import { createUI } from './ui';
 import { createWorld } from './world';
@@ -191,9 +192,64 @@ worldEl.addEventListener('click', (e) => {
     void goFish(tuna.data);
     return;
   }
+  if (world.hits(e.clientX, e.clientY, host.avatar.object)) {
+    void challenge(HOST_ID, 'Capi');
+    return;
+  }
+  for (const [id, a] of actors) {
+    if (id === self.id || !world.hits(e.clientX, e.clientY, a.avatar.object)) continue;
+    void challenge(id, a.name);
+    return;
+  }
   const p = world.pickGround(e.clientX, e.clientY);
   if (p) void walkSelf(onSand(p));
 });
+
+// --- Rock, paper, scissors ------------------------------------------------------
+const duelPanel = createDuelPanel(document.querySelector<HTMLElement>('#ui')!);
+let duelTimer = 0;
+
+async function challenge(id: string, name: string) {
+  if (!self) return;
+  if (id === HOST_ID) host.hold(12);
+  const hand = await duelPanel.ask(`Reta a ${name}`, 12);
+  if (!hand || !self) return;
+  if (id === HOST_ID) {
+    const other = randomHand();
+    showDuel(self.id, HOST_ID, hand, other, hand === other ? null : HANDS[hand].beats === other ? self.id : HOST_ID);
+    return;
+  }
+  const sent = await net.startDuel(id, hand);
+  if (!sent) {
+    ui.toast(`${name} no puede jugar ahora. Inténtalo en unos segundos`);
+    return;
+  }
+  ui.toast(`Retaste a ${name}. Esperando su jugada…`);
+  clearTimeout(duelTimer);
+  duelTimer = window.setTimeout(() => ui.toast(`${name} no respondió a tiempo`), 19000);
+}
+
+function showDuel(from: string, to: string, a: Hand, b: Hand, winner: string | null) {
+  const body = (id: string) => (id === HOST_ID ? host.avatar : actors.get(id)?.avatar);
+  const name = (id: string) => (id === HOST_ID ? 'Capi' : (actors.get(id)?.name ?? 'Alguien'));
+  ui.bubble(from, HANDS[a].icon);
+  ui.bubble(to, HANDS[b].icon);
+  host.hold(from === HOST_ID || to === HOST_ID ? 9 : 0);
+  window.setTimeout(() => {
+    if (!winner) {
+      body(from)?.feel('wow');
+      body(to)?.feel('wow');
+      ui.toast(`${name(from)} y ${name(to)} empataron con ${HANDS[a].name.toLowerCase()}`);
+      return;
+    }
+    const loser = winner === from ? to : from;
+    const [best, worst] = winner === from ? [a, b] : [b, a];
+    body(winner)?.play('dance');
+    body(loser)?.feel('sad');
+    if (winner === self?.id) sound.play('buy');
+    ui.toast(`¡${name(winner)} le ganó a ${name(loser)}! ${HANDS[best].name} vence a ${HANDS[worst].name.toLowerCase()}`);
+  }, 900);
+}
 
 // --- Boat and leaderboard -----------------------------------------------------
 function applyBoat(next: Boat) {
@@ -245,7 +301,10 @@ async function syncPresence(players: Map<string, { id: string; name: string } & 
 function validLook(l: Look): Look | null {
   const known =
     SHIRT_COLORS.includes(l.shirt) && SHORTS_COLORS.includes(l.shorts) && TOPS.includes(l.top) && HATS.includes(l.hat);
-  return known ? net.lookOf(l) : null;
+  if (!known) return null;
+  const look = net.lookOf(l);
+  if (look.hair && !HAIRS.includes(look.hair)) delete look.hair;
+  return look;
 }
 
 let wardrobe: Wardrobe | null = null;
@@ -253,7 +312,7 @@ async function refreshWardrobe() {
   if (!self) return;
   const fresh = await net.loadWardrobe(self.id);
   // Colours picked a moment ago may still be on their way to the database.
-  if (fresh) wardrobe = { ...fresh, look: { ...fresh.look, shirt: self.shirt, shorts: self.shorts } };
+  if (fresh) wardrobe = { ...fresh, look: { ...fresh.look, shirt: self.shirt, shorts: self.shorts, ...(self.hair ? { hair: self.hair } : {}) } };
   if (wardrobe) ui.setWardrobe(wardrobe);
 }
 
@@ -290,6 +349,17 @@ function connect(me: Player | null) {
       if (at.x < 100 || at.x > innerWidth - 100 || at.y < (innerWidth < 600 ? 270 : 150) || at.y > innerHeight - 110) ui.toast(`Capi: ${words}`);
       if (e.action === 'ola') bigWave(host.position, 'Capi');
       else if (e.action === 'wave' || e.action === 'celebrate') host.avatar.play(e.action);
+    },
+    onChallenge: (e) => {
+      const rival = actors.get(e.from);
+      if (!self || e.to !== self.id || !rival || typeof e.duel !== 'string') return;
+      sound.play('tuna');
+      void duelPanel.ask(`¡${rival.name} te reta!`, 14).then((hand) => net.answerDuel(e.duel, hand ?? 'no'));
+    },
+    onDuel: (e) => {
+      if (e.from === self?.id) clearTimeout(duelTimer);
+      if (isHand(e.a) && isHand(e.b)) showDuel(e.from, e.to, e.a, e.b, e.winner);
+      else if (e.from === self?.id) ui.toast(`${actors.get(e.to)?.name ?? 'Esa persona'} prefiere jugar más tarde`);
     },
     onLook: (e) => {
       const actor = actors.get(e.id);
@@ -459,11 +529,11 @@ function savedLook(): Look {
   try {
     const look = JSON.parse(localStorage.getItem('playa:look') ?? '') as Look;
     const known = validLook({ ...look, top: look.top ?? 'plain', hat: look.hat ?? 'toquilla' });
-    if (known) return known;
+    if (known) return { hair: HAIRS[0], ...known };
   } catch {
     // First visit.
   }
-  return { shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)]!, shorts: SHORTS_COLORS[0]!, top: 'plain', hat: 'toquilla' };
+  return { shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)]!, shorts: SHORTS_COLORS[0]!, top: 'plain', hat: 'toquilla', hair: HAIRS[Math.floor(Math.random() * HAIRS.length)]! };
 }
 
 async function start() {

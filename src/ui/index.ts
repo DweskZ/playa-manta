@@ -2,6 +2,8 @@ import './styles.css';
 import QRCode from 'qrcode';
 import {
   CHAT_MAX,
+  HAIRS,
+  type Hair,
   NAME_MAX,
   SHIRT_COLORS,
   SHORTS_COLORS,
@@ -15,6 +17,8 @@ import {
   type Wardrobe,
 } from '../contracts';
 import { isMuted, setMuted } from '../sound';
+
+const HAIR_NAMES: Record<Hair, string> = { corto: 'Corto', largo: 'Largo', monos: 'Moños', rizado: 'Rizado' };
 
 /** Each one travels as a chat message and the character acts it out. */
 const REACTIONS = [
@@ -124,6 +128,9 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
   let nameInput: HTMLInputElement | null = null;
   let entryErrorEl: HTMLParagraphElement | null = null;
   let submitBtn: HTMLButtonElement | null = null;
+  let hairButtons: HTMLButtonElement[] = [];
+  const showHair = (): void =>
+    hairButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(HAIRS[i] === entryLook.hair)));
   let entryResolve: ((v: { name: string; look: Look }) => void) | null = null;
   let entryLook: Look = {
     shirt: SHIRT_COLORS[0],
@@ -213,6 +220,23 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
     });
     shirtField.className = 'pm-entry__swatches';
 
+    const hairLegend = createEl('p', 'pm-entry__label');
+    setText(hairLegend, 'Peinado');
+    const hairField = createEl('div', 'pm-hair');
+    hairField.setAttribute('role', 'group');
+    hairField.setAttribute('aria-label', 'Peinado');
+    hairButtons = HAIRS.map((hair) => {
+      const button = createEl('button', 'pm-btn');
+      button.type = 'button';
+      setText(button, HAIR_NAMES[hair]);
+      button.addEventListener('click', () => {
+        entryLook = { ...entryLook, hair };
+        showHair();
+      });
+      return button;
+    });
+    hairField.append(...hairButtons);
+
     entryErrorEl = createEl('p', 'pm-entry__error');
 
     submitBtn = createEl('button', 'pm-btn pm-btn--coral pm-entry__submit pm-interactive');
@@ -234,6 +258,8 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
       nameInput,
       shirtLegend,
       shirtField,
+      hairLegend,
+      hairField,
       entryErrorEl,
       submitBtn,
     );
@@ -698,6 +724,7 @@ export function createUI(root: HTMLElement, opts: { tv: boolean; url: string }):
           `input[name="pm-shirt-entry"][value="${CSS.escape(entryLook.shirt)}"]`,
         );
         if (shirtRadio) shirtRadio.checked = true;
+        showHair();
       }
 
       return new Promise<{ name: string; look: Look }>((resolve) => {
